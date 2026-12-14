@@ -1,0 +1,151 @@
+/* 3D 航行畫面：黃銅框＋深海玻璃面板 */
+.ahz-voyage {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  background: #0b2234;
+  color: #f3ead6;
+  font-family: 'Plus Jakarta Sans', 'Noto Sans TC', system-ui, sans-serif;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+.ahz-canvas { position: absolute !important; inset: 0; }
+.ahz-panel {
+  background: linear-gradient(180deg, rgba(14, 33, 48, 0.86), rgba(9, 22, 33, 0.86));
+  border: 1px solid rgba(214, 178, 106, 0.55);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 240, 200, 0.08);
+  border-radius: 12px;
+  backdrop-filter: blur(6px);
+}
+.ahz-dim { color: rgba(243, 234, 214, 0.62); font-weight: 500; }
+.ahz-kicker { font-family: Cinzel, serif; font-size: 10px; letter-spacing: 0.18em; color: #d6b26a; }
+
+.ahz-top { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; gap: 8px; align-items: flex-start; pointer-events: none; }
+.ahz-top > * { pointer-events: auto; }
+.ahz-route { padding: 8px 14px; min-width: 0; flex: 1 1 auto; max-width: 560px; }
+.ahz-dest { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ahz-dest b { color: #ffd98a; font-size: 18px; }
+.ahz-bar { height: 6px; border-radius: 4px; background: rgba(255, 255, 255, 0.12); margin-top: 6px; overflow: hidden; }
+.ahz-bar i { display: block; height: 100%; background: linear-gradient(90deg, #d6b26a, #ffe3a3); border-radius: 4px; transition: width 0.3s; }
+.ahz-bar.small { height: 4px; margin: 2px 0 6px; }
+.ahz-bar.hp i { background: linear-gradient(90deg, #4fc38a, #9ff0c0); }
+.ahz-top-right { margin-left: auto; display: flex; gap: 6px; align-items: center; }
+.ahz-date { padding: 8px 12px; font-size: 13px; white-space: nowrap; }
+.ahz-icon {
+  width: 40px; height: 40px; border-radius: 10px; border: 1px solid rgba(214, 178, 106, 0.55);
+  background: rgba(9, 22, 33, 0.85); color: #f3ead6; font-size: 18px; cursor: pointer; flex: none;
+}
+.ahz-icon:hover { background: rgba(40, 60, 80, 0.9); }
+
+.ahz-status { position: absolute; left: 10px; top: 92px; width: 176px; padding: 10px 12px; font-size: 13px; }
+.ahz-row { display: flex; justify-content: space-between; padding: 2px 0; }
+.ahz-row b { color: #fff3d0; }
+.ahz-row.warn b, .ahz-row.warn span { color: #ff9a7a; }
+.ahz-weather { margin-top: 6px; padding-top: 6px; border-top: 1px dashed rgba(214, 178, 106, 0.35); font-size: 13px; }
+
+.ahz-minichart { position: absolute; right: 10px; top: 62px; width: 260px; height: 168px; padding: 0; overflow: hidden; cursor: pointer; }
+.ahz-minichart canvas { border-radius: 11px; }
+.ahz-chip { position: absolute; left: 8px; bottom: 6px; font-size: 11px; background: rgba(9, 22, 33, 0.85); border: 1px solid rgba(214, 178, 106, 0.5); border-radius: 8px; padding: 2px 8px; color: #ffe3a3; }
+
+.ahz-toast {
+  position: absolute; top: 76px; left: 50%; transform: translateX(-50%);
+  max-width: min(560px, 70vw); padding: 10px 16px; border-radius: 12px; text-align: center; font-weight: 700; font-size: 15px;
+  background: rgba(20, 40, 58, 0.92); border: 1px solid #ffd98a; color: #fff3d0; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.4);
+  animation: ahz-pop 0.35s ease-out; pointer-events: none;
+}
+.ahz-toast.warn { top: 128px; border-color: #ff9a7a; color: #ffd0c0; }
+@keyframes ahz-pop { from { transform: translate(-50%, -8px) scale(0.96); opacity: 0; } to { transform: translate(-50%, 0) scale(1); opacity: 1; } }
+
+.ahz-enter {
+  position: absolute; left: 50%; bottom: 128px; transform: translateX(-50%);
+  padding: 12px 26px; border-radius: 999px; font-size: 17px; font-weight: 800; cursor: pointer;
+  background: linear-gradient(180deg, #ffe3a3, #d6a64e); color: #2a1a05; border: 2px solid #fff3d0;
+  box-shadow: 0 0 0 4px rgba(214, 178, 106, 0.3), 0 10px 26px rgba(0, 0, 0, 0.45);
+  animation: ahz-glow 1.6s ease-in-out infinite;
+}
+@keyframes ahz-glow { 50% { box-shadow: 0 0 0 9px rgba(214, 178, 106, 0.15), 0 10px 26px rgba(0, 0, 0, 0.45); } }
+
+.ahz-controls { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); display: flex; gap: 8px; align-items: stretch; flex-wrap: wrap; justify-content: center; width: max-content; max-width: calc(100vw - 20px); }
+.ahz-seg { display: flex; align-items: center; gap: 3px; padding: 4px; }
+.ahz-seg button, .ahz-rudder, .ahz-chart-ports button {
+  min-height: 40px; min-width: 44px; padding: 0 12px; border-radius: 9px; border: 1px solid transparent;
+  background: transparent; color: #f3ead6; font-weight: 700; font-size: 14px; cursor: pointer; white-space: nowrap;
+}
+.ahz-seg button:hover, .ahz-rudder:hover, .ahz-chart-ports button:hover { background: rgba(214, 178, 106, 0.16); }
+.ahz-seg button.on, .ahz-chart-ports button.on { background: linear-gradient(180deg, #ffe3a3, #d6a64e); color: #2a1a05; }
+.ahz-speed .ahz-dim { padding: 0 6px 0 8px; font-size: 12px; }
+.ahz-speed button { min-width: 46px; padding: 0 8px; }
+.ahz-helm { display: flex; align-items: center; gap: 4px; padding: 4px; }
+.ahz-rudder { background: rgba(214, 178, 106, 0.12); border-color: rgba(214, 178, 106, 0.45); min-width: 76px; min-height: 48px; font-size: 15px; touch-action: none; }
+.ahz-rudder:active { background: rgba(214, 178, 106, 0.4); }
+.ahz-sail { padding: 0; }
+
+.ahz-log { position: absolute; left: 10px; bottom: 74px; width: 300px; max-width: 34vw; padding: 6px 10px; font-size: 12px; }
+.ahz-log-head { background: none; border: 0; color: #d6b26a; font-weight: 700; font-size: 12px; cursor: pointer; padding: 2px 0; }
+.ahz-log-line { padding: 2px 0; line-height: 1.35; color: rgba(243, 234, 214, 0.9); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.ahz-log-line.t-danger, .ahz-log-line.t-combat { color: #ffb4a0; }
+.ahz-log-line.t-gold { color: #ffe3a3; }
+.ahz-log-line.t-success { color: #9ff0c0; }
+
+.ahz-hint { position: absolute; right: 12px; bottom: 74px; font-size: 11px; color: rgba(243, 234, 214, 0.7); text-shadow: 0 1px 2px #000; max-width: 230px; text-align: right; pointer-events: none; }
+
+.ahz-port-label {
+  white-space: nowrap; padding: 3px 10px; border-radius: 999px; font-size: 13px; font-weight: 800;
+  background: rgba(9, 22, 33, 0.82); color: #fff3d0; border: 1px solid rgba(214, 178, 106, 0.7);
+  font-family: 'Plus Jakarta Sans', 'Noto Sans TC', sans-serif;
+}
+.ahz-port-label.is-dest { background: linear-gradient(180deg, #ffe3a3, #d6a64e); color: #2a1a05; }
+
+.ahz-chart-modal { position: absolute; inset: 0; background: rgba(3, 10, 16, 0.6); display: flex; align-items: center; justify-content: center; padding: 14px; z-index: 5; }
+.ahz-chart-box { width: min(980px, 100%); height: min(660px, 100%); display: flex; flex-direction: column; background: #0d2131; border: 2px solid #d6b26a; border-radius: 14px; overflow: hidden; }
+.ahz-chart-head { display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 14px; font-size: 13px; }
+.ahz-chart-head b { color: #ffe3a3; font-size: 15px; white-space: nowrap; }
+.ahz-chart-head .ahz-icon { margin-left: auto; }
+.ahz-chart-body { flex: 1; min-height: 0; }
+.ahz-chart-ports { display: flex; flex-wrap: wrap; gap: 4px; padding: 8px; border-top: 1px solid rgba(214, 178, 106, 0.35); }
+
+/* 手機直放 */
+@media (max-width: 640px) {
+  .ahz-route { padding: 6px 10px; }
+  .ahz-dest { font-size: 12px; white-space: normal; }
+  .ahz-dest b { font-size: 15px; }
+  .ahz-date { display: none; }
+  .ahz-icon { width: 36px; height: 36px; font-size: 16px; }
+  .ahz-status { top: 84px; left: 8px; width: 132px; font-size: 11px; padding: 5px 8px; }
+  .ahz-status .ahz-row { padding: 1px 0; }
+  .ahz-weather { font-size: 11px; }
+  .ahz-minichart { top: 84px; right: 8px; width: 44vw; height: 30vw; max-width: 210px; max-height: 136px; }
+  .ahz-log { display: none; }
+  .ahz-hint { display: none; }
+  .ahz-controls { flex-direction: column; align-items: center; gap: 6px; bottom: 10px; }
+  .ahz-seg button { min-height: 40px; font-size: 13px; padding: 0 9px; }
+  .ahz-speed button { min-width: 40px; padding: 0 6px; }
+  .ahz-enter { bottom: 128px; font-size: 15px; }
+  .ahz-toast { top: 250px; font-size: 13px; max-width: 86vw; }
+  .ahz-toast.warn { top: 300px; }
+}
+/* 手機橫放（矮） */
+@media (max-height: 460px) and (min-width: 641px) {
+  .ahz-top { top: 6px; left: 6px; right: 6px; }
+  .ahz-route { padding: 5px 10px; }
+  .ahz-dest { font-size: 12px; }
+  .ahz-dest b { font-size: 14px; }
+  .ahz-bar { margin-top: 3px; }
+  .ahz-date { display: none; }
+  .ahz-icon { width: 34px; height: 34px; font-size: 15px; }
+  .ahz-status { top: 58px; left: 6px; width: 132px; font-size: 11px; padding: 5px 8px; }
+  .ahz-weather { font-size: 10.5px; margin-top: 3px; padding-top: 3px; }
+  .ahz-minichart { top: 48px; right: 6px; width: 190px; height: 112px; }
+  .ahz-log { display: none; }
+  .ahz-hint { display: none; }
+  .ahz-controls { bottom: 6px; gap: 5px; }
+  .ahz-seg { padding: 3px; }
+  .ahz-seg button { min-height: 36px; font-size: 12.5px; padding: 0 8px; }
+  .ahz-speed button { min-width: 38px; padding: 0 5px; }
+  .ahz-rudder { min-height: 40px; min-width: 64px; font-size: 13px; }
+  .ahz-enter { bottom: 58px; padding: 8px 18px; font-size: 14px; }
+  .ahz-toast { top: 50px; font-size: 13px; }
+  .ahz-toast.warn { top: 92px; }
+}
