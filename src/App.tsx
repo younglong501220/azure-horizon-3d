@@ -11,35 +11,26 @@ import { PORTS, SHIPS, OFFICERS } from './data/gameData';
 import { sound } from './utils/audio';
 
 // Components
-import { TopBar } from './components/TopBar';
 import { SeaChart } from './components/SeaChart';
 import { portRoute } from './world/navigation';
 import type { DayReport } from './voyage/VoyageScreen';
+import type { PortView } from './port/PortScreen';
 import { MarketView } from './components/MarketView';
 import { TavernView } from './components/TavernView';
 import { ShipyardView } from './components/ShipyardView';
 import { GuildView } from './components/GuildView';
 import { HarborView } from './components/HarborView';
 import { CombatView } from './components/CombatView';
-import { LogPanel } from './components/LogPanel';
 import { CaptainModal } from './components/CaptainModal';
 
-import { 
-  Building2, 
-  Beer, 
-  Hammer, 
-  Crown, 
-  Anchor, 
-  Map, 
-  RotateCcw,
-  Sparkles
-} from 'lucide-react';
 
 const SAVE_KEY = 'azure-horizon-3d-save-v1:player';
 
 // 3D 航行畫面另外載入（檔案較大），主畫面出來後再預先下載
 const loadVoyage = () => import('./voyage/VoyageScreen');
 const VoyageScreen = lazy(loadVoyage);
+const loadPort = () => import('./port/PortScreen');
+const PortScreen = lazy(loadPort);
 
 const WIND_DIRS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'] as const;
 type WeatherKind = 'calm' | 'favorable_wind' | 'headwind' | 'fog' | 'storm';
@@ -88,7 +79,9 @@ export default function App() {
     return INITIAL_PLAYER_STATE;
   });
 
-  const [currentView, setCurrentView] = useState<'market' | 'tavern' | 'shipyard' | 'guild' | 'harbor' | 'map'>('market');
+  const [currentView, setCurrentView] = useState<PortView>('none');
+  const [arrivalAnim, setArrivalAnim] = useState(false);
+  const [departing, setDeparting] = useState<{ dest: string; days: number } | null>(null);
   const [combatState, setCombatState] = useState<CombatState | null>(null);
   const [isCaptainModalOpen, setIsCaptainModalOpen] = useState(false);
   const [selectedMapDestination, setSelectedMapDestination] = useState<string | null>(null);
@@ -679,7 +672,8 @@ export default function App() {
       currentPort: portId,
       sailingInfo: null
     }));
-    setCurrentView('market');
+    setCurrentView('none');
+    setArrivalAnim(true);
     setEventMessage(null);
     addLog(`⛵ 船隊順利靠岸！抵達傳奇港灣【${destPort.name}】！入港整休！`, 'success');
   };
@@ -691,146 +685,35 @@ export default function App() {
 
   return (
     <div className="flex flex-col h-screen w-screen overflow-hidden bg-[#0c141e] text-[#e0e6ed] select-none font-sans">
-      {/* Top Status Bar */}
-      <TopBar
-        player={player}
-        onOpenCaptain={() => setIsCaptainModalOpen(true)}
-        isMuted={isMuted}
-        onToggleMute={handleToggleMute}
-        ambientWaves={ambientWaves}
-        onToggleAmbient={handleToggleAmbient}
-      />
-
-      {/* Main Game Container */}
-      <main className="flex-1 flex overflow-hidden p-2 md:p-3 gap-2 md:gap-3">
-        {/* Left Nautical Facility Navigation Panel */}
-        <aside className="w-44 md:w-56 flex flex-col gap-2 shrink-0 select-none">
-          <div className="bg-[#121c27] p-2 rounded-lg border border-[#c5a059]/40 flex flex-col gap-1.5 shadow-lg">
-            <div className="text-[10px] font-cinzel font-bold text-[#c5a059] tracking-wider px-2 py-0.5">
-              PORT FACILITIES
+      {/* 3D 港口（全畫面） */}
+      {!player.isSailing && (
+        <Suspense
+          fallback={
+            <div className="fixed inset-0 z-20 flex flex-col items-center justify-center bg-[#0b2234] text-amber-200 gap-3">
+              <div className="text-4xl animate-bounce">⚓</div>
+              <div className="text-sm">正在進港…</div>
             </div>
-
-            <button
-              onClick={() => {
-                sound.playSail();
-                setCurrentView('market');
-              }}
-              disabled={player.isSailing || !!combatState}
-              className={`flex items-center gap-2 px-3 py-2 rounded-md font-semibold text-xs transition-all text-left cursor-pointer ${
-                currentView === 'market' && !player.isSailing && !combatState
-                  ? 'bg-[#c5a059] text-slate-950 font-bold shadow-md'
-                  : 'text-[#f4d06f] hover:bg-[#1f2d3d] disabled:opacity-40 disabled:cursor-not-allowed'
-              }`}
-            >
-              <Building2 className="w-4 h-4 shrink-0" />
-              <span>交易所 (Market)</span>
-            </button>
-
-            <button
-              onClick={() => {
-                sound.playSail();
-                setCurrentView('tavern');
-              }}
-              disabled={player.isSailing || !!combatState}
-              className={`flex items-center gap-2 px-3 py-2 rounded-md font-semibold text-xs transition-all text-left cursor-pointer ${
-                currentView === 'tavern' && !player.isSailing && !combatState
-                  ? 'bg-[#c5a059] text-slate-950 font-bold shadow-md'
-                  : 'text-[#f4d06f] hover:bg-[#1f2d3d] disabled:opacity-40 disabled:cursor-not-allowed'
-              }`}
-            >
-              <Beer className="w-4 h-4 shrink-0" />
-              <span>水手酒館 (Tavern)</span>
-            </button>
-
-            <button
-              onClick={() => {
-                sound.playSail();
-                setCurrentView('shipyard');
-              }}
-              disabled={player.isSailing || !!combatState}
-              className={`flex items-center gap-2 px-3 py-2 rounded-md font-semibold text-xs transition-all text-left cursor-pointer ${
-                currentView === 'shipyard' && !player.isSailing && !combatState
-                  ? 'bg-[#c5a059] text-slate-950 font-bold shadow-md'
-                  : 'text-[#f4d06f] hover:bg-[#1f2d3d] disabled:opacity-40 disabled:cursor-not-allowed'
-              }`}
-            >
-              <Hammer className="w-4 h-4 shrink-0" />
-              <span>造船廠 (Shipyard)</span>
-            </button>
-
-            <button
-              onClick={() => {
-                sound.playSail();
-                setCurrentView('guild');
-              }}
-              disabled={player.isSailing || !!combatState}
-              className={`flex items-center gap-2 px-3 py-2 rounded-md font-semibold text-xs transition-all text-left cursor-pointer ${
-                currentView === 'guild' && !player.isSailing && !combatState
-                  ? 'bg-[#c5a059] text-slate-950 font-bold shadow-md'
-                  : 'text-[#f4d06f] hover:bg-[#1f2d3d] disabled:opacity-40 disabled:cursor-not-allowed'
-              }`}
-            >
-              <Crown className="w-4 h-4 shrink-0" />
-              <span>總督府/公會 (Guild)</span>
-            </button>
-
-            <button
-              onClick={() => {
-                sound.playSail();
-                setCurrentView('harbor');
-              }}
-              disabled={player.isSailing || !!combatState}
-              className={`flex items-center gap-2 px-3 py-2 rounded-md font-semibold text-xs transition-all text-left cursor-pointer ${
-                currentView === 'harbor' && !player.isSailing && !combatState
-                  ? 'bg-[#c5a059] text-slate-950 font-bold shadow-md'
-                  : 'text-[#f4d06f] hover:bg-[#1f2d3d] disabled:opacity-40 disabled:cursor-not-allowed'
-              }`}
-            >
-              <Anchor className="w-4 h-4 shrink-0" />
-              <span>碼頭出港 (Sail)</span>
-            </button>
-
-            <button
-              onClick={() => {
-                sound.playSail();
-                setCurrentView('map');
-              }}
-              disabled={!!combatState}
-              className={`flex items-center gap-2 px-3 py-2 rounded-md font-semibold text-xs transition-all text-left cursor-pointer ${
-                currentView === 'map' && !combatState
-                  ? 'bg-[#c5a059] text-slate-950 font-bold shadow-md'
-                  : 'text-[#f4d06f] hover:bg-[#1f2d3d] disabled:opacity-40 disabled:cursor-not-allowed'
-              }`}
-            >
-              <Map className="w-4 h-4 shrink-0" />
-              <span>世界海圖 (Chart)</span>
-            </button>
-          </div>
-
-          {/* Quick World Map Mini-View in Port */}
-          <div className="flex-1 rounded-lg border border-[#c5a059]/30 overflow-hidden hidden md:block">
-            <SeaChart
-              currentPort={player.currentPort}
-              destination={selectedMapDestination}
-              route={selectedMapDestination && selectedMapDestination !== player.currentPort ? portRoute(player.currentPort, selectedMapDestination)?.points ?? null : null}
-              showLabels={false}
-            />
-          </div>
-        </aside>
-
-        {/* Center / Right Content Panel */}
-        <section className="flex-1 flex flex-col min-w-0 bg-[#121c27] rounded-lg border-2 border-[#c5a059]/40 overflow-hidden shadow-2xl p-3 md:p-4">
-          {/* If Combat active */}
-          {combatState && !player.isSailing ? (
-            <CombatView
-              player={player}
-              combat={combatState}
-              onPlayerAction={handlePlayerCombatAction}
-            />
-          ) : player.isSailing ? (
-            <div className="flex-1 flex items-center justify-center text-amber-200 text-sm">⛵ 航行中…</div>
-          ) : (
-            <>
+          }
+        >
+          <PortScreen
+            player={player}
+            view={currentView}
+            onView={(v) => { if (v !== 'none') sound.playSail(); setCurrentView(v); }}
+            arrival={arrivalAnim}
+            onArrivalDone={() => setArrivalAnim(false)}
+            departing={departing}
+            onDepartDone={() => {
+              if (departing) handleSetSail(departing.dest, departing.days);
+              setDeparting(null);
+            }}
+            logs={logs}
+            isMuted={isMuted}
+            onToggleMute={handleToggleMute}
+            ambient={ambientWaves}
+            onToggleAmbient={handleToggleAmbient}
+            onOpenCaptain={() => setIsCaptainModalOpen(true)}
+            panel={
+              <>
               {currentView === 'market' && (
                 <MarketView
                   player={player}
@@ -872,14 +755,14 @@ export default function App() {
                 <HarborView
                   player={player}
                   onBuySupplies={handleBuySupplies}
-                  onSetSail={handleSetSail}
+                  onSetSail={(dest, days) => { setCurrentView('none'); setDeparting({ dest, days }); }}
                   onSelectMapDestination={(portId) => setSelectedMapDestination(portId)}
                   selectedDestination={selectedMapDestination}
                 />
               )}
 
               {currentView === 'map' && (
-                <div className="flex flex-col h-full space-y-3">
+                <div className="flex flex-col h-full min-h-[360px] space-y-3">
                   <div className="flex items-center justify-between">
                     <h3 className="font-bold font-cinzel text-amber-200 text-sm">
                       蔚藍航路・十六世紀全球航路全圖 (World Chart)
@@ -898,10 +781,11 @@ export default function App() {
                   </div>
                 </div>
               )}
-            </>
-          )}
-        </section>
-      </main>
+              </>
+            }
+          />
+        </Suspense>
+      )}
 
       {/* 3D 航行（全畫面） */}
       {player.isSailing && player.sailingInfo && (
@@ -936,11 +820,6 @@ export default function App() {
           </div>
         </div>
       )}
-
-      {/* Bottom Historical Logbook */}
-      <footer className="shrink-0">
-        <LogPanel logs={logs} />
-      </footer>
 
       {/* Captain Dossier Modal */}
       {isCaptainModalOpen && (

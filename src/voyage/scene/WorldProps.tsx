@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { PORTS } from '../../data/gameData';
 import { portAnchor } from '../../world/navigation';
 import type { EnvState } from './env';
+import { makeLabelTexture } from '../../three/label';
 import type { VoyageSim } from '../voyageSim';
 
 /** 每個港口：燈塔、幾棟房子、碼頭，以及名稱標籤。 */
@@ -88,28 +89,7 @@ function PortTown({ id, a, isDest, onPick }: { id: string; a: ReturnType<typeof 
 
 /** 港口名稱牌（畫在 3D 裡的看板，不用 HTML） */
 function PortLabel({ text, isDest }: { text: string; isDest: boolean }) {
-  const { tex, aspect } = useMemo(() => {
-    const cv = document.createElement('canvas');
-    const g = cv.getContext('2d')!;
-    const font = 'bold 44px "Plus Jakarta Sans", "Noto Sans TC", sans-serif';
-    g.font = font;
-    const w = Math.ceil(g.measureText(text).width) + 56;
-    cv.width = w; cv.height = 76;
-    g.font = font;
-    g.fillStyle = isDest ? '#f1c66b' : 'rgba(9,22,33,0.88)';
-    g.strokeStyle = isDest ? '#fff3d0' : '#d6b26a';
-    g.lineWidth = 4;
-    g.beginPath();
-    g.roundRect(3, 3, w - 6, 70, 34);
-    g.fill(); g.stroke();
-    g.fillStyle = isDest ? '#2a1a05' : '#fff3d0';
-    g.textBaseline = 'middle';
-    g.fillText(text, 28, 40);
-    const t = new THREE.CanvasTexture(cv);
-    t.colorSpace = THREE.SRGBColorSpace;
-    return { tex: t, aspect: w / 76 };
-  }, [text, isDest]);
-  useEffect(() => () => tex.dispose(), [tex]);
+  const { tex, aspect } = useMemo(() => makeLabelTexture(text, isDest ? 'gold' : 'dark'), [text, isDest]);
   return (
     <sprite position={[0, 12.5, 0]} scale={[3.4 * aspect, 3.4, 1]} renderOrder={10}>
       <spriteMaterial map={tex} depthTest={false} transparent fog={false} />

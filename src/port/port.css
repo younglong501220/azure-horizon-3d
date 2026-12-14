@@ -1,0 +1,105 @@
+/* 3D 港口畫面（共用 voyage.css 的面板樣式） */
+.ahz-port {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background: #0b2234;
+  color: #f3ead6;
+  font-family: 'Plus Jakarta Sans', 'Noto Sans TC', system-ui, sans-serif;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.ahz-portcard { padding: 8px 14px 9px; min-width: 0; }
+.ahz-portname { font-size: 22px; font-weight: 800; color: #ffe3a3; line-height: 1.15; font-family: 'Plus Jakarta Sans', 'Noto Serif TC', serif; }
+.ahz-portsub { font-size: 12px; margin-top: 2px; }
+.ahz-gold { padding: 9px 12px; font-weight: 800; color: #ffe3a3; font-size: 14px; white-space: nowrap; }
+.ahz-icon.on { background: rgba(31, 122, 148, 0.75); }
+.ahz-port-status { top: 104px; }
+
+.ahz-dockbar {
+  position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%);
+  display: flex; gap: 4px; padding: 6px; max-width: calc(100vw - 16px);
+}
+.ahz-dockbar button {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  min-width: 74px; min-height: 58px; padding: 4px 10px; border-radius: 10px; border: 1px solid transparent;
+  background: transparent; color: #f3ead6; cursor: pointer; font-weight: 700;
+}
+.ahz-dockbar button .ic { font-size: 22px; line-height: 1; }
+.ahz-dockbar button .lb { font-size: 13px; white-space: nowrap; }
+.ahz-dockbar button:hover { background: rgba(214, 178, 106, 0.16); }
+.ahz-dockbar button.on { background: linear-gradient(180deg, #ffe3a3, #d6a64e); color: #2a1a05; }
+
+.ahz-port-hint { position: absolute; right: 12px; bottom: 86px; font-size: 11.5px; color: rgba(243, 234, 214, 0.8); text-shadow: 0 1px 2px #000; pointer-events: none; }
+.ahz-port-log { bottom: 86px; }
+
+/* 設施面板 */
+.ahz-drawer {
+  position: absolute; display: flex; flex-direction: column;
+  background: #121c27; border: 2px solid rgba(214, 178, 106, 0.7); box-shadow: 0 10px 40px rgba(0, 0, 0, 0.55);
+  animation: ahz-slide 0.28s ease-out;
+  user-select: text; -webkit-user-select: text;
+}
+.ahz-drawer.side { top: 10px; right: 10px; bottom: 10px; width: min(560px, 46vw); border-radius: 14px; }
+.ahz-drawer.sheet { left: 0; right: 0; bottom: 0; height: 74%; border-radius: 16px 16px 0 0; animation-name: ahz-rise; }
+@media (max-height: 460px) {
+  .ahz-drawer.sheet { left: auto; top: 0; right: 0; bottom: 0; height: auto; width: min(620px, 64vw); border-radius: 14px 0 0 14px; animation-name: ahz-slide; }
+}
+@keyframes ahz-slide { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes ahz-rise { from { transform: translateY(30px); opacity: 0; } to { transform: none; opacity: 1; } }
+.ahz-drawer-head { display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 14px; border-bottom: 1px solid rgba(214, 178, 106, 0.35); }
+.ahz-drawer-head b { color: #ffe3a3; font-size: 16px; white-space: nowrap; }
+.ahz-drawer-head .ahz-icon { margin-left: auto; }
+.ahz-drawer-body { flex: 1; min-height: 0; overflow: auto; padding: 10px 12px 14px; display: flex; flex-direction: column; -webkit-overflow-scrolling: touch; }
+.ahz-drawer-body > * { flex: 1 0 auto; }
+
+/* 入港／出港動畫 */
+.ahz-titlecard {
+  position: absolute; left: 50%; top: 22%; transform: translateX(-50%); text-align: center; pointer-events: none;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.7);
+}
+.ahz-titlecard .big { font-size: clamp(40px, 9vw, 84px); font-weight: 900; color: #ffe3a3; letter-spacing: 0.08em; font-family: 'Noto Serif TC', 'Plus Jakarta Sans', serif; }
+.ahz-titlecard .en { font-family: Cinzel, serif; font-size: clamp(14px, 2.6vw, 22px); letter-spacing: 0.35em; color: #f3ead6; }
+.ahz-titlecard .sub { margin-top: 8px; font-size: 14px; }
+.ahz-titlecard .ahz-kicker { font-size: 12px; }
+.ahz-departcard {
+  position: absolute; left: 50%; top: 16%; transform: translateX(-50%); padding: 10px 20px; border-radius: 999px;
+  background: rgba(9, 22, 33, 0.8); border: 1px solid #d6b26a; font-size: 16px; white-space: nowrap; animation: ahz-pop 0.4s ease-out;
+}
+.ahz-departcard b { color: #ffe3a3; font-size: 19px; }
+.ahz-letterbox { position: absolute; left: 0; right: 0; height: 7vh; background: #000; pointer-events: none; animation: ahz-lb 0.5s ease-out; }
+.ahz-letterbox.top { top: 0; }
+.ahz-letterbox.bottom { bottom: 0; }
+@keyframes ahz-lb { from { height: 0; } }
+.ahz-skip {
+  position: absolute; right: 14px; bottom: calc(7vh + 12px); padding: 9px 18px; border-radius: 999px; font-weight: 800; font-size: 14px; cursor: pointer;
+  background: rgba(9, 22, 33, 0.85); color: #ffe3a3; border: 1px solid #d6b26a;
+}
+.ahz-fade { position: absolute; inset: 0; background: #0b2234; pointer-events: none; }
+
+@media (max-width: 640px) {
+  .ahz-portname { font-size: 18px; }
+  .ahz-portsub { font-size: 11px; }
+  .ahz-gold { padding: 7px 9px; font-size: 12px; }
+  .ahz-port-status { top: 112px; left: 8px; width: 128px; font-size: 11px; padding: 5px 8px; }
+  .ahz-port-status .ahz-row { padding: 1px 0; }
+  .ahz-dockbar { bottom: 8px; left: 8px; right: 8px; transform: none; gap: 2px; padding: 4px; }
+  .ahz-dockbar button { min-width: 0; flex: 1; padding: 4px 6px; min-height: 54px; }
+  .ahz-dockbar button .ic { font-size: 19px; }
+  .ahz-dockbar button .lb { font-size: 11.5px; }
+  .ahz-dockbar.is-open { display: none; }
+  .ahz-port-hint { display: none; }
+}
+@media (max-height: 460px) and (min-width: 641px) {
+  .ahz-portcard { padding: 5px 10px; }
+  .ahz-portname { font-size: 16px; }
+  .ahz-portsub { display: none; }
+  .ahz-port-status { top: 64px; }
+  .ahz-dockbar { bottom: 6px; padding: 3px; }
+  .ahz-dockbar button { min-height: 44px; min-width: 60px; padding: 2px 8px; }
+  .ahz-dockbar button .ic { font-size: 17px; }
+  .ahz-dockbar button .lb { font-size: 11px; }
+  .ahz-dockbar.is-open { display: none; }
+  .ahz-port-hint { display: none; }
+}
