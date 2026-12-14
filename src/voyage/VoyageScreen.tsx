@@ -5,14 +5,15 @@ import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import type { OrbitControls as OrbitImpl } from 'three-stdlib';
 import { PlayerState, LogMessage } from '../types/game';
-import { PORTS, SHIPS } from '../data/gameData';
-import { portAnchor } from '../world/navigation';
+import { PORTS } from '../data/gameData';
+import { portAnchor, isWaterWorld } from '../world/navigation';
+import { fleetStats, hasRole, rationDays, rationsPerDay } from '../fleet/fleet';
 import { toLonLat } from '../world/geo';
 import { VoyageSim, NavMode, TIME_SCALES, TimeScale, PORT_PROMPT_RADIUS, Weather } from './voyageSim';
 import { makeEnv, updateEnv } from './scene/env';
 import { Ocean } from './scene/Ocean';
 import { Land } from './scene/Land';
-import { PlayerShip } from './scene/Ship';
+import { PlayerShip, FleetEscorts } from './scene/Ship';
 import { PortBeacons, RouteLine, Rain, Lighting } from './scene/WorldProps';
 import { SeaEventFX, SeaEventKind, ShipFx, EVENT_INFO } from './scene/SeaEvents';
 import { SeaChart } from '../components/SeaChart';
@@ -96,11 +97,13 @@ function FlashDriver({ fx, el }: { fx: React.MutableRefObject<ShipFx>; el: React
   return null;
 }
 
-function CameraFollow({ follow, initial }: { follow: React.MutableRefObject<THREE.Vector3>; initial: { x: number; z: number; heading: number } }) {
+function CameraFollow({ follow, initial, fleetSize }: { follow: React.MutableRefObject<THREE.Vector3>; initial: { x: number; z: number; heading: number }; fleetSize: number }) {
   const { camera, controls } = useThree() as unknown as { camera: THREE.PerspectiveCamera; controls: OrbitImpl | null };
   const last = useRef(new THREE.Vector3(initial.x, 0, initial.z));
   useEffect(() => {
-    camera.position.set(initial.x - Math.sin(initial.heading) * 34, 19, initial.z + Math.cos(initial.heading) * 34);
+    // 艦隊越大，鏡頭拉得越遠（才看得到後面的護航艦）
+    const k = 1 + Math.ceil((fleetSize - 1) / 2) * 0.38;
+    camera.position.set(initial.x - Math.sin(initial.heading) * 34 * k, 19 * k, initial.z + Math.cos(initial.heading) * 34 * k);
     camera.lookAt(initial.x, 0, initial.z);
     if (controls) { controls.target.set(initial.x, 0, initial.z); controls.update(); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -119,7 +122,7 @@ function CameraFollow({ follow, initial }: { follow: React.MutableRefObject<THRE
 export default function VoyageScreen(p: Props) {
   const { player } = p;
   const info = player.sailingInfo!;
-  const ship = SHIPS[player.shipType];
+  const fst = fleetStats(player); // 艦隊航速＝最慢那艘
 
   const [timeScale, setTimeScale] = useState<TimeScale>(() =>
     readPref<TimeScale>(PREF_TIME, (v) => (TIME_SCALES as readonly unknown[]).includes(v) && v !== 0, 1));
@@ -143,8 +146,8 @@ export default function VoyageScreen(p: Props) {
     sim.current.origin = info.origin;
   }
   const s = sim.current;
-  s.shipSpeed = ship.speed;
-  s.hasNavigator = player.hiredOfficers.includes('maria');
+  s.shipSpeed = fst.speed;
+  s.hasNavigator = hasRole(player, 'navigator');
   const env = useRef(makeEnv());
   const follow = useRef(new THREE.Vector3(s.x, 0, s.z));
   const fx = useRef<ShipFx>({ roll: 0, shake: 0, flash: 0 });
@@ -221,8 +224,8 @@ export default function VoyageScreen(p: Props) {
   const eta = Math.ceil(s.etaDays());
   const dest = PORTS[s.destination];
   const ll = toLonLat(s.x, s.z);
-  const maxHp = Math.floor(ship.maxHp * (player.shipRefit.hullReinforced ? 1.25 : 1));
-  const rationsLow = player.supplies.rations < eta;
+  const maxHp = fst.maxHp;
+  const rationsLow = player.supplies.rations < eta * rationsPerDay(player);
   const progress = s.mode === 'auto' && s.route ? Math.max(0, Math.min(1, 1 - s.remaining / Math.max(1, s.route.length))) : null;
   const holdRudder = (v: number) => () => { if (s.mode === 'auto') setMode('manual'); s.rudder = v; };
   const releaseRudder = () => { s.rudder = 0; };
@@ -242,7 +245,8 @@ export default function VoyageScreen(p: Props) {
           <Land />
           <PortBeacons destination={s.destination} onPick={pickDestination} />
           <RouteLine sim={sim} version={routeVer} />
-          <PlayerShip sim={sim} env={env} shipType={player.shipType} follow={follow} fx={fx} />
+          <PlayerShip sim={sim} env={env} shipType={player.fleet[0].type} follow={follow} fx={fx} />
+          <FleetEscorts sim={sim} env={env} types={player.fleet.slice(1).map((f) => f.type)} isWater={isWaterWorld} />
           {p.seaEvent && (
             <SeaEventFX
               key={p.seaEvent.id}
@@ -267,7 +271,7 @@ export default function VoyageScreen(p: Props) {
             onArrive={() => onArriveRef.current(s.destination, report(0))}
             onTick={() => setHudTick((t) => (t + 1) % 1e6)}
           />
-          <CameraFollow follow={follow} initial={initial} />
+          <CameraFollow follow={follow} initial={initial} fleetSize={player.fleet.length} />
         </Suspense>
         <OrbitControls makeDefault enablePan={false} minDistance={14} maxDistance={240} maxPolarAngle={1.38} minPolarAngle={0.25} enableDamping dampingFactor={0.12} />
       </Canvas>
@@ -296,9 +300,10 @@ export default function VoyageScreen(p: Props) {
 
       {/* 左側：船況 */}
       <div className="ahz-panel ahz-status">
-        <div className="ahz-row"><span>🛡 船體</span><b>{player.shipHp}/{maxHp}</b></div>
-        <div className="ahz-bar small hp"><i style={{ width: `${(player.shipHp / maxHp) * 100}%` }} /></div>
-        <div className={`ahz-row ${rationsLow ? 'warn' : ''}`}><span>🍞 糧水</span><b>{player.supplies.rations} 天</b></div>
+        {player.fleet.length > 1 && <div className="ahz-row"><span>⛵ 艦隊</span><b>{player.fleet.length} 艘</b></div>}
+        <div className="ahz-row"><span>🛡 船體</span><b>{fst.hp}/{maxHp}</b></div>
+        <div className="ahz-bar small hp"><i style={{ width: `${(fst.hp / maxHp) * 100}%` }} /></div>
+        <div className={`ahz-row ${rationsLow ? 'warn' : ''}`}><span>🍞 糧水</span><b>{rationDays(player)} 天</b></div>
         <div className="ahz-row"><span>👥 船員</span><b>{player.crew}</b></div>
         <div className="ahz-row"><span>🎵 士氣</span><b>{player.crewMorale}%</b></div>
         <div className="ahz-row"><span>💰 金幣</span><b>{player.gold.toLocaleString()}</b></div>

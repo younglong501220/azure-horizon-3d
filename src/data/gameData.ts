@@ -243,6 +243,141 @@ export const PORTS: Record<string, Port> = {
       calicut: 18,
       malacca: 11
     }
+  },
+  venice: {
+    id: 'venice',
+    name: '威尼斯',
+    englishName: 'Venice',
+    nation: 'Independent',
+    region: 'Mediterranean',
+    desc: '亞得里亞海上的水都共和國，運河兩岸盡是商館與造船廠，東方貨物在此換成歐洲的金幣。',
+    investment: 0,
+    market: [
+      { id: 'murano_glass', name: '穆拉諾琉璃', category: 'luxury', basePrice: 160, stock: 60, isSpecialty: true },
+      { id: 'burano_lace', name: '布拉諾蕾絲', category: 'fabric', basePrice: 120, stock: 70, isSpecialty: true },
+      { id: 'printed_books', name: '威尼斯印刷書', category: 'luxury', basePrice: 90, stock: 80 },
+      { id: 'venetian_mirror', name: '威尼斯銀鏡', category: 'luxury', basePrice: 520, stock: 18, unlockInvestment: 6000 }
+    ]
+  },
+  elmina: {
+    id: 'elmina',
+    name: '埃爾米納',
+    englishName: 'Elmina',
+    nation: 'Portugal',
+    region: 'Africa',
+    desc: '黃金海岸上的白色石堡，葡萄牙人在此以布匹與銅器換取西非內陸運來的金砂。',
+    investment: 0,
+    market: [
+      { id: 'gold_dust', name: '黃金砂', category: 'luxury', basePrice: 300, stock: 40, isSpecialty: true },
+      { id: 'malagueta', name: '天堂椒', category: 'spice', basePrice: 55, stock: 140, isSpecialty: true },
+      { id: 'palm_oil', name: '棕櫚油', category: 'food', basePrice: 30, stock: 150 },
+      { id: 'ebony', name: '西非烏木', category: 'luxury', basePrice: 260, stock: 30, unlockInvestment: 4000 }
+    ]
+  },
+  capetown: {
+    id: 'capetown',
+    name: '好望角',
+    englishName: 'Cape of Good Hope',
+    nation: 'Independent',
+    region: 'Africa',
+    desc: '非洲大陸最南端的避風灣，桌山雲瀑之下，往返印度洋的船隊都在此補給淡水與鮮肉。',
+    investment: 0,
+    market: [
+      { id: 'ostrich_feather', name: '鴕鳥羽毛', category: 'luxury', basePrice: 140, stock: 60, isSpecialty: true },
+      { id: 'seal_pelt', name: '海豹皮', category: 'fabric', basePrice: 95, stock: 70, isSpecialty: true },
+      { id: 'salt_beef', name: '鹹牛肉', category: 'food', basePrice: 26, stock: 160 },
+      { id: 'cape_rough', name: '好望角原石', category: 'luxury', basePrice: 480, stock: 15, unlockInvestment: 7000 }
+    ]
+  },
+  mozambique: {
+    id: 'mozambique',
+    name: '莫三比克',
+    englishName: 'Mozambique',
+    nation: 'Portugal',
+    region: 'Africa',
+    desc: '東非海岸的珊瑚島要塞，季風航線的中繼站，龍涎香與索法拉黃金在此集散。',
+    investment: 0,
+    market: [
+      { id: 'ambergris', name: '龍涎香', category: 'luxury', basePrice: 360, stock: 30, isSpecialty: true },
+      { id: 'cowrie', name: '寶螺貝', category: 'luxury', basePrice: 70, stock: 120, isSpecialty: true },
+      { id: 'coconut', name: '椰子', category: 'food', basePrice: 22, stock: 160 },
+      { id: 'sofala_gold', name: '索法拉黃金', category: 'luxury', basePrice: 420, stock: 20, unlockInvestment: 6000 }
+    ]
+  },
+  aden: {
+    id: 'aden',
+    name: '亞丁',
+    englishName: 'Aden',
+    nation: 'Ottoman',
+    region: 'Arabia',
+    desc: '扼守紅海出口的火山口港城，阿拉伯咖啡與沒藥從這裡運往各地。',
+    investment: 0,
+    market: [
+      { id: 'mocha_coffee', name: '摩卡咖啡豆', category: 'food', basePrice: 95, stock: 110, isSpecialty: true },
+      { id: 'myrrh', name: '沒藥', category: 'spice', basePrice: 160, stock: 70, isSpecialty: true },
+      { id: 'dates', name: '椰棗', category: 'food', basePrice: 24, stock: 150 },
+      { id: 'yemeni_agate', name: '葉門瑪瑙', category: 'luxury', basePrice: 300, stock: 25, unlockInvestment: 5000 }
+    ]
+  },
+  hormuz: {
+    id: 'hormuz',
+    name: '荷莫茲',
+    englishName: 'Hormuz',
+    nation: 'Portugal',
+    region: 'Arabia',
+    desc: '波斯灣口的島嶼商城，「若世界是枚戒指，荷莫茲便是戒上的寶石」，珍珠與波斯地毯堆滿市集。',
+    investment: 0,
+    market: [
+      { id: 'gulf_pearl', name: '波斯灣珍珠', category: 'luxury', basePrice: 340, stock: 40, isSpecialty: true },
+      { id: 'persian_carpet', name: '波斯地毯', category: 'fabric', basePrice: 210, stock: 45, isSpecialty: true },
+      { id: 'rosewater', name: '玫瑰水', category: 'luxury', basePrice: 85, stock: 90 },
+      { id: 'turquoise', name: '尼沙普爾綠松石', category: 'luxury', basePrice: 450, stock: 20, unlockInvestment: 6500 }
+    ]
+  },
+  goa: {
+    id: 'goa',
+    name: '果亞',
+    englishName: 'Goa',
+    nation: 'Portugal',
+    region: 'India',
+    desc: '葡屬印度的首府，白色教堂與棕櫚樹並立，錫蘭肉桂與印花棉布由此運往里斯本。',
+    investment: 0,
+    market: [
+      { id: 'cinnamon', name: '錫蘭肉桂', category: 'spice', basePrice: 95, stock: 130, isSpecialty: true },
+      { id: 'calico', name: '印花棉布', category: 'fabric', basePrice: 60, stock: 140, isSpecialty: true },
+      { id: 'arrack', name: '椰花酒', category: 'food', basePrice: 40, stock: 110 },
+      { id: 'golconda_diamond', name: '戈爾康達鑽石', category: 'luxury', basePrice: 700, stock: 12, unlockInvestment: 9000 }
+    ]
+  },
+  macau: {
+    id: 'macau',
+    name: '澳門',
+    englishName: 'Macau',
+    nation: 'Portugal',
+    region: 'East Asia',
+    desc: '珠江口的小半島，中國的瓷器、絲綢與茶葉從這裡出海，是通往長崎與馬尼拉的轉運港。',
+    investment: 0,
+    market: [
+      { id: 'porcelain', name: '青花瓷', category: 'luxury', basePrice: 260, stock: 60, isSpecialty: true },
+      { id: 'black_tea', name: '武夷紅茶', category: 'food', basePrice: 70, stock: 120, isSpecialty: true },
+      { id: 'suzhou_silk', name: '蘇杭絲綢', category: 'fabric', basePrice: 190, stock: 70, isSpecialty: true },
+      { id: 'musk', name: '麝香', category: 'spice', basePrice: 420, stock: 20, unlockInvestment: 7000 }
+    ]
+  },
+  manila: {
+    id: 'manila',
+    name: '馬尼拉',
+    englishName: 'Manila',
+    nation: 'Spain',
+    region: 'Southeast Asia',
+    desc: '呂宋島上的西班牙城寨，大帆船從這裡橫渡太平洋，用美洲白銀換取東方奇珍。',
+    investment: 0,
+    market: [
+      { id: 'abaca', name: '馬尼拉麻', category: 'fabric', basePrice: 45, stock: 140, isSpecialty: true },
+      { id: 'sugar', name: '蔗糖', category: 'food', basePrice: 35, stock: 150 },
+      { id: 'tortoiseshell', name: '玳瑁', category: 'luxury', basePrice: 230, stock: 40, isSpecialty: true },
+      { id: 'galleon_silver', name: '大帆船白銀', category: 'luxury', basePrice: 340, stock: 30, unlockInvestment: 6000 }
+    ]
   }
 };
 
@@ -323,6 +458,7 @@ export const OFFICERS: Officer[] = [
     desc: '歷經四十載風浪的葡萄牙老水手，能妥善安撫船員，使船隊士氣始終堅如磐石。',
     salary: 1200,
     bonusDesc: '航海中船員士氣衰退減半，白刃戰攻擊力提升 20%',
+    captainDesc: '接舷肉搏時這艘船的殺傷力 +25%',
     avatarSeed: 'pedro'
   },
   {
@@ -333,6 +469,7 @@ export const OFFICERS: Officer[] = [
     desc: '熟讀托勒密星圖與洋流經緯的博學學者，能洞悉風向帶領船隊避開險礁。',
     salary: 1600,
     bonusDesc: '全海域航行速度 +15%，暴風雨受創機率降低 40%',
+    captainDesc: '這艘船轉向更靈活、航速 +8%',
     avatarSeed: 'maria'
   },
   {
@@ -343,6 +480,7 @@ export const OFFICERS: Officer[] = [
     desc: '曾在勒班陀海戰立下赫赫戰功的老砲手，精通拋物彈道與火藥配比。',
     salary: 2000,
     bonusDesc: '火砲齊射命中率 +25%，砲彈爆擊傷害 +35%',
+    captainDesc: '這艘船的齊射傷害 +35%、命中率提升',
     avatarSeed: 'vasco'
   },
   {
@@ -353,7 +491,32 @@ export const OFFICERS: Officer[] = [
     desc: '精打細算的威尼斯金融奇才，能精準洞察各地行情價差，善於壓低進貨底價。',
     salary: 1800,
     bonusDesc: '交易所購入商品折價 10%，售出利潤額外增加 8%',
+    captainDesc: '清點戰利品：海戰金幣收入 +10%（在哪艘船都有效）',
     avatarSeed: 'jacob'
+  },
+  {
+    id: 'amina',
+    name: '「季風」阿米娜 (Amina)',
+    role: 'navigator',
+    roleName: '季風領航員 (Monsoon Pilot)',
+    desc: '生長在亞丁與蒙巴薩之間的阿拉伯領航世家，背得出印度洋每一個季風的月份。',
+    salary: 2200,
+    bonusDesc: '全海域航行速度 +15%，暴風雨受創機率降低 40%',
+    captainDesc: '這艘船轉向更靈活、航速 +8%',
+    avatarSeed: 'amina',
+    ports: ['aden', 'hormuz', 'mozambique', 'goa']
+  },
+  {
+    id: 'chen',
+    name: '「鐵砲」陳三官 (Chen)',
+    role: 'gunner',
+    roleName: '佛郎機砲手 (Culverin Master)',
+    desc: '在澳門鑄砲廠長大的砲術家，熟悉葡萄牙與明朝兩種火砲，裝填速度快得驚人。',
+    salary: 2600,
+    bonusDesc: '火砲齊射命中率 +25%，砲彈爆擊傷害 +35%',
+    captainDesc: '這艘船的齊射傷害 +35%、命中率提升',
+    avatarSeed: 'chen',
+    ports: ['macau', 'manila', 'malacca', 'nagasaki']
   }
 ];
 
@@ -434,6 +597,42 @@ export const DISCOVERIES: Discovery[] = [
     fameValue: 1200,
     foundPort: 'nagasaki',
     imageIcon: '🗻'
+  },
+  {
+    id: 'san_marco',
+    name: '聖馬可金獅與鐘樓',
+    category: 'historic',
+    desc: '威尼斯共和國的守護聖獸，展翅金獅俯瞰潟湖，象徵這座水都橫跨東西的海權。',
+    fameValue: 600,
+    foundPort: 'venice',
+    imageIcon: '🦁'
+  },
+  {
+    id: 'table_mountain',
+    name: '桌山雲瀑',
+    category: 'geography',
+    desc: '平頂巨岩上的白雲如瀑布般流下山壁，是遠航水手望見非洲盡頭的第一個地標。',
+    fameValue: 800,
+    foundPort: 'capetown',
+    imageIcon: '⛰️'
+  },
+  {
+    id: 'humpback_whales',
+    name: '莫三比克海峽座頭鯨群',
+    category: 'creature',
+    desc: '每年冬季成群北上的巨鯨，在船邊躍出水面，歌聲隔著船板都聽得見。',
+    fameValue: 700,
+    foundPort: 'mozambique',
+    imageIcon: '🐋'
+  },
+  {
+    id: 'porcelain_tower',
+    name: '南京琉璃寶塔',
+    category: 'historic',
+    desc: '九層八面、通體覆蓋五色琉璃瓦的高塔，夜裡點起百盞長明燈，傳說數十里外可見。',
+    fameValue: 1000,
+    foundPort: 'macau',
+    imageIcon: '🏯'
   }
 ];
 
@@ -443,5 +642,8 @@ export const TAVERN_RUMORS: string[] = [
   '一名滿臉刺青的水手警告：「好望角與阿拉伯海時有海盜埋伏，出港前務必檢查水手滿額與火砲備彈！」',
   '造船匠興奮地提到：「若對港口投入巨額投資，交易所就會解鎖如石見白銀、大馬士革鋼等稀世特產！」',
   '傳教士合十道：「在遙遠的馬六甲與長崎，只要向公會學者回報地理奇蹟，就能獲得崇高聲望並獲封貴族頭銜！」',
-  '一位商人嘆道：「一等戰列旗艦一發全舷齊射，威力足以把十幾條快船轟成木屑，乃海軍上將的無上榮光。」'
+  '一位商人嘆道：「一等戰列旗艦一發全舷齊射，威力足以把十幾條快船轟成木屑，乃海軍上將的無上榮光。」',
+  '老船長叮嚀：「艦隊最多五艘船，航速看最慢的那艘；每艘船每天都要吃一份糧水，出港前記得算清楚！」',
+  '果亞的商人說：「澳門的青花瓷運到里斯本、威尼斯，價錢翻上兩三倍都不稀奇。」',
+  '一位阿拉伯領航員笑道：「繞過好望角之後，順著季風北上莫三比克、亞丁，就是通往印度的捷徑。」'
 ];

@@ -5,7 +5,9 @@ import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import type { OrbitControls as OrbitImpl } from 'three-stdlib';
 import { PlayerState, LogMessage } from '../types/game';
-import { PORTS, SHIPS } from '../data/gameData';
+import { PORTS } from '../data/gameData';
+import { fleetStats, cargoUsed, rationDays } from '../fleet/fleet';
+import type { FleetShip } from '../types/game';
 import { makeEnv, updateEnv } from '../voyage/scene/env';
 import { Ocean } from '../voyage/scene/Ocean';
 import { ShipModel } from '../voyage/scene/Ship';
@@ -186,6 +188,32 @@ function PortShip({ shipType, ship }: { shipType: string; ship: React.MutableRef
   );
 }
 
+/** 艦隊的其他船：在港內下錨（旗艦停在碼頭） */
+const ESCORT_SPOTS: Array<[number, number, number]> = [[-2, 31, 1.45], [-19, 22, 1.6], [-36, 16, 1.7], [-40, 33, 1.55]];
+function FleetEscorts({ ships, env }: { ships: FleetShip[]; env: React.MutableRefObject<ReturnType<typeof makeEnv>> }) {
+  const refs = useRef<Array<THREE.Group | null>>([]);
+  useFrame(() => {
+    const t = env.current.time, a = env.current.waveAmp;
+    refs.current.forEach((g, i) => {
+      if (!g) return;
+      const [x, z] = ESCORT_SPOTS[i];
+      g.position.y = waveHeight(x, z, t, a) * 0.7;
+      g.rotation.z = Math.sin(t * 0.7 + i * 1.3) * 0.03;
+    });
+  });
+  return (
+    <group>
+      {ships.slice(0, ESCORT_SPOTS.length).map((sh, i) => (
+        <group key={sh.uid} ref={(el) => { refs.current[i] = el; }} position={[ESCORT_SPOTS[i][0], 0, ESCORT_SPOTS[i][1]]} rotation={[0, ESCORT_SPOTS[i][2], 0]}>
+          <group scale={PORT_SHIP_SCALE * 0.85}>
+            <ShipModel shipType={sh.type} />
+          </group>
+        </group>
+      ))}
+    </group>
+  );
+}
+
 const FAC_ORDER: Array<{ v: PortView; icon: string; label: string }> = [
   { v: 'market', icon: '🏛', label: '交易所' },
   { v: 'tavern', icon: '🍺', label: '酒館' },
@@ -257,10 +285,11 @@ export default function PortScreen(p: Props) {
     p.onView(v === p.view ? 'none' : v);
   };
 
-  const ship_ = SHIPS[player.shipType];
-  const maxHp = Math.floor(ship_.maxHp * (player.shipRefit.hullReinforced ? 1.25 : 1));
-  const maxCargo = Math.floor(ship_.cargo * (player.shipRefit.expandedHold ? 1.35 : 1));
-  const cargoNow = Object.values(player.cargo).reduce((a, c) => a + c.count, 0);
+  const fst = fleetStats(player);
+  const maxHp = fst.maxHp;
+  const maxCargo = fst.cargo;
+  const cargoNow = cargoUsed(player);
+  const flag = player.fleet[0];
   const panelOpen = p.view !== 'none' && cineKind === 'idle';
   const inCine = cineKind !== 'idle';
 
@@ -287,9 +316,10 @@ export default function PortScreen(p: Props) {
             <Facility key={k} kind={k} style={style} onPick={(kk) => pick(kk)} active={p.view === k} />
           ))}
           <DockProps />
-          <MooredShips env={env} />
+          <MooredShips env={env} showBig={player.fleet.length < 5} />
           <Gulls />
-          <PortShip shipType={player.shipType} ship={ship} />
+          <PortShip shipType={flag.type} ship={ship} />
+          <FleetEscorts ships={player.fleet.slice(1)} env={env} />
           {crew.map((c, i) => <CrewMember key={i} {...c} signal={signal} />)}
           <Director cine={cine} ship={ship} env={env} signal={signal} onEnd={onEnd} titleEl={titleEl} fadeEl={fadeEl} flyTo={flyTo} />
           <ViewOffset shift={panelOpen && wide ? Math.min(560, window.innerWidth * 0.46) / 2 : 0} />
@@ -327,12 +357,12 @@ export default function PortScreen(p: Props) {
 
       {!inCine && !(panelOpen && !wide) && (
         <div className="ahz-panel ahz-status ahz-port-status">
-          <div className="ahz-row"><span>⛵ {ship_.name}</span></div>
-          <div className="ahz-row"><span>🛡 船體</span><b>{player.shipHp}/{maxHp}</b></div>
-          <div className="ahz-bar small hp"><i style={{ width: `${(player.shipHp / maxHp) * 100}%` }} /></div>
+          <div className="ahz-row"><span>🚩 {flag.name}</span>{player.fleet.length > 1 && <b>艦隊 {player.fleet.length} 艘</b>}</div>
+          <div className="ahz-row"><span>🛡 船體</span><b>{fst.hp}/{maxHp}</b></div>
+          <div className="ahz-bar small hp"><i style={{ width: `${(fst.hp / maxHp) * 100}%` }} /></div>
           <div className="ahz-row"><span>👥 船員</span><b>{player.crew}</b></div>
           <div className="ahz-row"><span>🎵 士氣</span><b>{player.crewMorale}%</b></div>
-          <div className="ahz-row"><span>🍞 糧水</span><b>{player.supplies.rations} 天</b></div>
+          <div className="ahz-row"><span>🍞 糧水</span><b>{rationDays(player)} 天</b></div>
           <div className="ahz-row"><span>📦 貨艙</span><b>{cargoNow}/{maxCargo}</b></div>
         </div>
       )}

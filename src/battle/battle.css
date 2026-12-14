@@ -1,6 +1,23 @@
 /* 即時海戰 */
 .ahz-battle { position: fixed; inset: 0; z-index: 40; background: #0b2234; color: #f3ead6; font-family: 'Plus Jakarta Sans', 'Noto Sans TC', system-ui, sans-serif; overflow: hidden; user-select: none; -webkit-user-select: none; touch-action: none; }
-.ahz-bt-top { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; width: min(820px, calc(100vw - 110px)); }
+.ahz-bt-head { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); width: min(820px, calc(100vw - 110px)); display: flex; flex-direction: column; align-items: flex-start; gap: 6px; pointer-events: none; }
+.ahz-bt-head > * { pointer-events: auto; }
+.ahz-bt-top { display: flex; align-items: flex-start; gap: 10px; width: 100%; }
+.ahz-bt-vs { align-self: center; }
+.ahz-bt-ships { display: flex; flex-direction: column; gap: 2px; margin-top: 3px; }
+.ahz-bt-ships .r { display: flex; align-items: center; gap: 6px; font-size: 12px; line-height: 17px; min-width: 0; padding: 0 3px; border-radius: 5px; border: 1px solid transparent; background: none; color: inherit; font-family: inherit; text-align: left; }
+.ahz-bt-ships button.r { cursor: pointer; }
+.ahz-bt-ships button.r:hover:not(:disabled) { background: rgba(255, 120, 100, 0.14); }
+.ahz-bt-ships .r.focus { border-color: #ff9a7a; background: rgba(255, 120, 100, 0.2); }
+.ahz-bt-ships .r.out { opacity: 0.45; }
+.ahz-bt-ships .n { flex: 0 1 auto; min-width: 0; max-width: 46%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 700; }
+.ahz-bt-ships .b { flex: 1; min-width: 30px; height: 6px; border-radius: 4px; background: rgba(255, 255, 255, 0.12); overflow: hidden; display: flex; }
+.ahz-bt-ships .b i { display: block; height: 100%; background: linear-gradient(90deg, #4fc38a, #9ff0c0); transition: width 0.3s; }
+.ahz-bt-side.foe .ahz-bt-ships .b { justify-content: flex-end; }
+.ahz-bt-side.foe .ahz-bt-ships .b i { background: linear-gradient(90deg, #e2553a, #ff9a7a); }
+.ahz-bt-side.foe .ahz-bt-ships .n { text-align: right; }
+.ahz-bt-ships .c { flex: 0 0 auto; font-size: 11px; color: rgba(243, 234, 214, 0.8); white-space: nowrap; }
+.ahz-bt-log.in-head { display: none; }
 .ahz-bt-side { flex: 1; padding: 8px 12px; min-width: 0; }
 .ahz-bt-side .nm { font-weight: 800; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ahz-bt-side.foe { border-color: rgba(255, 120, 100, 0.65); }
@@ -11,12 +28,12 @@
 .ahz-bt-side.foe .ahz-bar { display: flex; }
 .ahz-bt-vs { font-family: Cinzel, serif; font-weight: 900; font-size: 22px; color: #ffe3a3; text-shadow: 0 2px 8px #000; }
 .ahz-bt-mute { position: absolute; top: 10px; right: 10px; }
-.ahz-bt-wind { position: absolute; left: 10px; top: 86px; padding: 6px 12px; display: flex; gap: 10px; align-items: center; font-size: 12.5px; flex-wrap: wrap; max-width: 46vw; }
+.ahz-bt-wind { padding: 5px 12px; display: flex; gap: 10px; align-items: center; font-size: 12.5px; flex-wrap: wrap; }
 .ahz-bt-wind .arrow { display: inline-block; font-size: 18px; color: #9fd0ee; }
 .ahz-bt-wind .gauge { color: #9ff0c0; font-weight: 800; }
 .ahz-bt-banner { position: absolute; left: 50%; top: 32%; transform: translateX(-50%); font-size: clamp(34px, 7vw, 64px); font-weight: 900; color: #ffe3a3; text-shadow: 0 3px 16px #000; animation: ahz-pop 0.4s ease-out; pointer-events: none; white-space: nowrap; }
 .ahz-bt-banner.small { font-size: clamp(20px, 4vw, 30px); top: 24%; }
-.ahz-bt-paused { position: absolute; left: 50%; top: 96px; transform: translateX(-50%); padding: 8px 16px; border-radius: 999px; background: rgba(9, 22, 33, 0.88); border: 1px solid #9fd0ee; color: #cfe9ff; font-weight: 700; font-size: 13px; white-space: nowrap; pointer-events: none; }
+.ahz-bt-paused { position: absolute; left: 50%; top: 46%; transform: translateX(-50%); padding: 8px 16px; border-radius: 999px; background: rgba(9, 22, 33, 0.88); border: 1px solid #9fd0ee; color: #cfe9ff; font-weight: 700; font-size: 13px; white-space: nowrap; pointer-events: none; }
 .ahz-bt-log { position: absolute; left: 10px; bottom: 132px; width: 330px; max-width: 42vw; padding: 7px 10px; font-size: 12px; line-height: 1.45; }
 .ahz-bt-log div { color: rgba(243, 234, 214, 0.72); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .ahz-bt-log div.new { color: #fff3d0; font-weight: 700; }
@@ -43,17 +60,21 @@
 .ahz-bt-result .go { margin-top: 14px; padding: 11px 28px; border-radius: 999px; font-weight: 900; font-size: 16px; cursor: pointer; background: linear-gradient(180deg, #ffe3a3, #d6a64e); color: #2a1a05; border: 2px solid #fff3d0; }
 
 @media (max-width: 640px) {
-  .ahz-bt-top { left: 8px; right: 54px; transform: none; width: auto; gap: 4px; }
+  .ahz-bt-head { left: 6px; right: 50px; transform: none; width: auto; gap: 4px; top: 6px; }
+  .ahz-bt-top { gap: 4px; }
+  .ahz-bt-ships .r { font-size: 10.5px; line-height: 15px; gap: 3px; padding: 0 1px; }
+  .ahz-bt-ships .c { font-size: 9.5px; }
+  .ahz-bt-ships .n { max-width: 52%; }
+  .ahz-bt-log.side { display: none; }
+  .ahz-bt-log.in-head { display: block; position: static; width: 100%; max-width: none; }
   .ahz-bt-side { padding: 5px 7px; }
   .ahz-bt-side .nm { font-size: 11.5px; }
   .ahz-bt-side .nums { gap: 6px; font-size: 10.5px; }
   .ahz-bt-side .nums span:last-child { display: none; }
   .ahz-bt-vs { font-size: 14px; }
-  .ahz-bt-wind { top: 76px; left: 8px; font-size: 11px; max-width: calc(100vw - 16px); padding: 4px 8px; }
-  .ahz-bt-paused { top: 112px; font-size: 11.5px; }
-  .ahz-bt-log { left: 8px; right: 8px; width: auto; max-width: none; top: 112px; bottom: auto; font-size: 11px; }
-  .ahz-bt-log div:nth-child(n+3) { display: none; }
-  .ahz-bt-paused { top: 168px; }
+  .ahz-bt-wind { font-size: 11px; padding: 3px 8px; gap: 6px; }
+  .ahz-bt-log { font-size: 11px; padding: 4px 8px; }
+  .ahz-bt-paused { top: auto; bottom: 168px; font-size: 11.5px; white-space: normal; text-align: center; width: max-content; max-width: 90vw; }
   .ahz-bt-controls { flex-direction: column; left: 8px; right: 8px; transform: none; bottom: 8px; gap: 6px; }
   .ahz-bt-orders button { flex: 1; min-width: 0; min-height: 64px; padding: 4px 2px; }
   .ahz-bt-orders .tp { display: none; }
@@ -61,10 +82,11 @@
   .ahz-bt-time .reload { flex: 1; }
 }
 @media (max-height: 460px) and (min-width: 641px) {
-  .ahz-bt-top { top: 6px; }
+  .ahz-bt-head { top: 6px; gap: 4px; }
   .ahz-bt-side { padding: 4px 8px; }
   .ahz-bt-side .nm { font-size: 12px; }
-  .ahz-bt-wind { top: 64px; font-size: 11px; padding: 3px 8px; }
+  .ahz-bt-ships .r { font-size: 11px; line-height: 14px; }
+  .ahz-bt-wind { font-size: 11px; padding: 3px 8px; }
   .ahz-bt-log { bottom: 96px; width: 280px; font-size: 11px; }
   .ahz-bt-orders button { min-height: 54px; min-width: 78px; }
   .ahz-bt-orders .tp { display: none; }
@@ -75,3 +97,20 @@
 .ahz-bt-side .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin: 0 6px; vertical-align: 0; border: 2px solid; }
 .ahz-bt-side .dot.me { border-color: #ffd166; }
 .ahz-bt-side .dot.foe { border-color: #ff5a3c; }
+
+/* 手機橫放：艦隊狀態移到右邊，3D 畫面留在左邊 */
+@media (max-height: 460px) and (min-width: 641px) {
+  .ahz-bt-head { left: auto; right: 8px; transform: none; width: 300px; top: 6px; max-height: calc(100vh - 12px); overflow-y: auto; }
+  .ahz-bt-top { flex-direction: column; gap: 4px; }
+  .ahz-bt-vs { display: none; }
+  .ahz-bt-side { width: 100%; flex: none; }
+  .ahz-bt-mute { right: auto; left: 8px; top: 6px; }
+  .ahz-bt-log.side { display: none; }
+  .ahz-bt-log.in-head { display: block; position: static; width: 100%; max-width: none; font-size: 11px; padding: 4px 8px; }
+  .ahz-bt-log.in-head div:nth-child(n+2) { display: none; }
+  .ahz-bt-controls { left: 8px; right: 316px; transform: none; justify-content: center; }
+  .ahz-bt-orders button { min-width: 0; flex: 1; }
+  .ahz-bt-orders { flex: 1; min-width: 0; }
+  .ahz-bt-banner, .ahz-bt-paused { left: calc((100vw - 316px) / 2); }
+  .ahz-bt-paused { top: 40%; white-space: normal; text-align: center; width: max-content; max-width: calc(100vw - 340px); }
+}

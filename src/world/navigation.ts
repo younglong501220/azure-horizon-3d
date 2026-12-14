@@ -107,7 +107,7 @@ const anchorCache: Record<string, Anchor> = {};
 export function portAnchor(portId: string): Anchor {
   if (anchorCache[portId]) return anchorCache[portId];
   const g = PORT_GEO[portId];
-  const c = nearestWaterCell(g.lon, g.lat);
+  const c = g.sea ? nearestWaterCell(g.sea[0], g.sea[1]) : nearestWaterCell(g.lon, g.lat);
   const cc = cellCenter(c.cx, c.cy);
   const w = toWorld(cc.lon, cc.lat);
   const t = toWorld(g.lon, g.lat);

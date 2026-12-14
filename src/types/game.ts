@@ -15,12 +15,12 @@ export interface Port {
   name: string;
   englishName: string;
   nation: Nation;
-  region: 'Iberia' | 'Northern Europe' | 'Mediterranean' | 'India' | 'Southeast Asia' | 'East Asia';
+  region: 'Iberia' | 'Northern Europe' | 'Mediterranean' | 'Africa' | 'Arabia' | 'India' | 'Southeast Asia' | 'East Asia';
   desc: string;
-  xPercent: number; // 0 - 100 for world map
-  yPercent: number; // 0 - 100 for world map
+  xPercent?: number; // 2D 版舊欄位（3D 版不用）
+  yPercent?: number;
   market: MarketItem[];
-  distances: Record<string, number>; // distance in sailing days to other ports
+  distances?: Record<string, number>; // 2D 版舊欄位：3D 版航程由 A* 航線自動計算
   investment: number;
 }
 
@@ -28,6 +28,17 @@ export interface ShipRefit {
   cannonRefit: number; // additional cannons installed
   hullReinforced: boolean; // +25% max HP
   expandedHold: boolean; // +30% cargo
+}
+
+/** 艦隊中的一艘船 */
+export interface FleetShip {
+  uid: string;
+  name: string;
+  type: string; // SHIPS 的 id
+  hp: number;
+  refit: ShipRefit;
+  /** 分艦船長（航海士 id）；旗艦由提督本人指揮，固定是 null */
+  captain: string | null;
 }
 
 export interface ShipType {
@@ -59,6 +70,10 @@ export interface Officer {
   salary: number; // hiring cost
   bonusDesc: string;
   avatarSeed: string;
+  /** 只在這些港口的酒館出現（不填＝每個港口都有） */
+  ports?: string[];
+  /** 擔任分艦船長時的海戰加成說明 */
+  captainDesc: string;
 }
 
 export interface Quest {
@@ -85,24 +100,22 @@ export interface Discovery {
   imageIcon: string;
 }
 
+export interface EnemyShip {
+  name: string;
+  type: string; // SHIPS 的船種（決定模型大小）
+  hp: number;
+  maxHp: number;
+  crew: number;
+  cannons: number;
+}
+
 export interface CombatState {
-  targetKey: string;
-  totalDays: number;
-  currentDay: number;
-  enemyName: string;
-  enemyShipType: string;
-  enemyHp: number;
-  enemyMaxHp: number;
-  enemyCrew: number;
-  enemyCannons: number;
-  enemyType: 'pirate' | 'corsair' | 'bounty_target' | 'ghost_ship';
-  playerTurn: boolean;
-  round: number;
-  logs: string[];
+  fleetName: string;
+  enemies: EnemyShip[];
 }
 
 export interface Supplies {
-  rations: number; // Days of food & water (consumed 1 per day)
+  rations: number; // 糧水份數：每艘船每天吃 1 份
   ammo: number;    // Cannon rounds
   timber: number;  // Repair materials
 }
@@ -133,10 +146,10 @@ export interface PlayerState {
     mode?: 'auto' | 'manual';
     sail?: number; // 0 收帆、0.5 半帆、1 滿帆
   } | null;
-  shipType: string;
-  shipHp: number;
-  shipRefit: ShipRefit;
-  crew: number;
+  /** 艦隊（最多 5 艘）；第 0 艘是旗艦 */
+  fleet: FleetShip[];
+  crew: number; // 全艦隊水手合計
+  saveVersion?: number;
   crewMorale: number; // 0 to 100
   supplies: Supplies;
   cargo: Record<string, CargoItem>;

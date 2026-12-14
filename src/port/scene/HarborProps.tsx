@@ -64,11 +64,11 @@ export function DockProps() {
 }
 
 /** 港內其他船：一艘大船下錨、兩艘小艇 */
-export function MooredShips({ env }: { env: React.MutableRefObject<EnvState> }) {
+export function MooredShips({ env, showBig = true }: { env: React.MutableRefObject<EnvState>; showBig?: boolean }) {
   const big = useRef<THREE.Group>(null);
   const boats = useRef<Array<THREE.Group | null>>([]);
   const boatData = useMemo(() => [
-    { x: -6, z: 16, r: 0.4 },
+    { x: -10, z: 12, r: 0.4 },
     { x: 32, z: 30, r: -1.1 },
   ], []);
   useFrame(() => {
@@ -86,7 +86,7 @@ export function MooredShips({ env }: { env: React.MutableRefObject<EnvState> }) 
   });
   return (
     <group>
-      <group ref={big} position={[-38, 0, 46]} rotation={[0, 0.6, 0]}>
+      <group ref={big} position={[-38, 0, 46]} rotation={[0, 0.6, 0]} visible={showBig}>
         <group scale={0.82 / 0.56}>
           <ShipModel shipType="galleon" stripe={SAIL_STRIPE.galleon} />
         </group>

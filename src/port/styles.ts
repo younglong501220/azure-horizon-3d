@@ -55,11 +55,38 @@ const S: Record<string, PortStyle> = {
     walls: ['#f2ede2', '#e8e1d0', '#efe7d6'], roof: 'pagoda', roofColors: ['#3b3f47', '#2f333a'],
     trim: '#5a3a2a', ground: '#8f9a7a', hill: '#5e7f55', trees: ['pine'], landmark: 'pagoda', quay: '#8c8a84',
   },
+  venetian: {
+    key: 'venetian', label: '拱窗鐘樓的潟湖水都',
+    walls: ['#e8c9a0', '#d9a07a', '#f1dcc0', '#c98a6a'], roof: 'hip', roofColors: ['#a94e36', '#b8603f'],
+    trim: '#f4efe4', ground: '#bfb08c', hill: '#8f9a6a', trees: ['cypress'], landmark: 'campanile', domes: true, quay: '#c2b49a',
+  },
+  african: {
+    key: 'african', label: '白堡與草頂屋的非洲海岸',
+    walls: ['#f3eee2', '#d9a66b', '#c9854e', '#e8d4a8'], roof: 'thatch', roofColors: ['#b8925a', '#a07c48'],
+    trim: '#8a3b22', ground: '#c9a46a', hill: '#7f8f4a', trees: ['palm', 'oak'], landmark: 'tower', quay: '#a68f6a',
+  },
+  arabian: {
+    key: 'arabian', label: '珊瑚石牆與風塔的阿拉伯港',
+    walls: ['#efe3c8', '#e2cfa6', '#d6bf92', '#f5ecd8'], roof: 'flat', roofColors: ['#e2cfa6'],
+    trim: '#3a7a6a', ground: '#e6d2a2', hill: '#b89a6a', trees: ['palm'], landmark: 'minaret', domes: true, quay: '#cdb78f',
+  },
+  luso_tropical: {
+    key: 'luso_tropical', label: '白教堂與棕櫚的熱帶殖民港',
+    walls: ['#f7f3ea', '#f2e2b8', '#e8c9a0', '#dfe8d8'], roof: 'hip', roofColors: ['#b5553a', '#a64b32'],
+    trim: '#2f5f9a', ground: '#b49a62', hill: '#5f8a4a', trees: ['palm'], landmark: 'church', quay: '#a99472',
+  },
+  chinese: {
+    key: 'chinese', label: '青磚飛簷的珠江口商埠',
+    walls: ['#8e8a86', '#a39b90', '#c9b79a', '#9a3b2e'], roof: 'pagoda', roofColors: ['#3e4a4a', '#5a3a2a'],
+    trim: '#b8322a', ground: '#9a9474', hill: '#5f7f55', trees: ['pine', 'oak'], landmark: 'pagoda', quay: '#8f8a80',
+  },
 };
 
 const PORT_STYLE: Record<string, string> = {
   lisbon: 'iberian', seville: 'iberian', london: 'northern', amsterdam: 'northern', genoa: 'italian',
   alexandria: 'levant', calicut: 'indian', malacca: 'malay', nagasaki: 'japanese',
+  venice: 'venetian', elmina: 'african', capetown: 'african', mozambique: 'african',
+  aden: 'arabian', hormuz: 'arabian', goa: 'luso_tropical', macau: 'chinese', manila: 'luso_tropical',
 };
 
 export const styleFor = (portId: string): PortStyle => S[PORT_STYLE[portId] ?? 'iberian'];

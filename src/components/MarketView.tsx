@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { PlayerState, Port, MarketItem } from '../types/game';
-import { PORTS, SHIPS } from '../data/gameData';
+import { PORTS } from '../data/gameData';
+import { fleetStats, cargoUsed, hasRole } from '../fleet/fleet';
+import { foreignSellPrice } from '../data/prices';
 import { 
   Building2, 
   TrendingUp, 
@@ -27,13 +29,12 @@ export const MarketView: React.FC<MarketViewProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<'buy' | 'sell'>('buy');
   const port: Port = PORTS[player.currentPort];
-  const ship = SHIPS[player.shipType];
-  const maxCargo = Math.floor(ship.cargo * (player.shipRefit.expandedHold ? 1.35 : 1));
-  const currentCargoCount = Object.values(player.cargo).reduce((acc, c) => acc + c.count, 0);
+  const maxCargo = fleetStats(player).cargo; // 全艦隊貨艙合計
+  const currentCargoCount = cargoUsed(player);
   const remainingCargoSpace = Math.max(0, maxCargo - currentCargoCount);
 
   // Check if Chief Purser Jacob is hired (-10% buy cost, +8% sell price)
-  const hasJacob = player.hiredOfficers.includes('jacob');
+  const hasJacob = hasRole(player, 'purser');
 
   // Calculate local purchase price with Purser discount
   const getBuyPrice = (item: MarketItem) => {
@@ -54,23 +55,8 @@ export const MarketView: React.FC<MarketViewProps> = ({
       return Math.max(5, p);
     }
 
-    // Foreign goods trade value based on rarity & distance
-    let base = 90;
-    if (['馬拉巴爾黑胡椒', '班達肉豆蔻', '丁香', '乳香脂', '綠豆蔻'].includes(itemName)) {
-      // High profit in Europe/Mediterranean
-      base = ['lisbon', 'seville', 'london', 'amsterdam', 'genoa'].includes(port.id) ? 380 : 120;
-    } else if (['極品沉香木', '精雕象牙', '石見銀山白銀', '星彩紅寶石', '切割鑽石'].includes(itemName)) {
-      base = ['lisbon', 'seville', 'london', 'amsterdam', 'genoa'].includes(port.id) ? 680 : 250;
-    } else if (['蒔繪漆器', '備前長船武士刀', '印度生絲'].includes(itemName)) {
-      base = ['lisbon', 'seville', 'london', 'amsterdam', 'genoa'].includes(port.id) ? 550 : 200;
-    } else if (['火繩槍', '鍛鐵胸甲', '大馬士革鋼刀', '鑄鐵巨砲'].includes(itemName)) {
-      base = ['calicut', 'malacca', 'nagasaki'].includes(port.id) ? 460 : 180;
-    } else if (['波特紅酒', '雪莉酒', '麥芽威士忌'].includes(itemName)) {
-      base = ['calicut', 'malacca', 'nagasaki', 'alexandria'].includes(port.id) ? 220 : 60;
-    } else {
-      base = 110;
-    }
-
+    // 外地貨：依稀有度與產地距離
+    let base = foreignSellPrice(itemName, port.id);
     if (hasJacob) {
       base = Math.floor(base * 1.08);
     }

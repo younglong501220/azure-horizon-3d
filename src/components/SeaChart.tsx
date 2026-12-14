@@ -43,6 +43,9 @@ function landLayer() {
   return (landCache = { canvas: c, w, h });
 }
 
+const LABEL_LEFT = new Set(['london', 'genoa', 'lisbon']);
+const LABEL_DOWN = new Set(['seville', 'calicut']);
+
 export const DEFAULT_VIEW = { w: -22, e: 145, s: -40, n: 60 };
 
 export function SeaChart({ shipLonLat, route, currentPort, destination, onPickPort, view = DEFAULT_VIEW, className, showLabels = true }: Props) {
@@ -95,10 +98,16 @@ export function SeaChart({ shipLonLat, route, currentPort, destination, onPickPo
         g.lineWidth = 2;
         g.beginPath(); g.arc(x, y, isDest ? 6 : 4.5, 0, Math.PI * 2); g.fill(); g.stroke();
         if (showLabels) {
+          // 港口太近時，有些名字改寫在左邊或下方，避免重疊
+          const left = LABEL_LEFT.has(id);
+          const dy = LABEL_DOWN.has(id) ? fs * 0.9 : 0;
+          const tx = left ? x - 7 : x + 7;
+          g.textAlign = left ? 'right' : 'left';
           g.lineWidth = 3;
           g.strokeStyle = 'rgba(10,20,30,0.85)';
-          g.strokeText(PORTS[id].name, x + 7, y + 4);
-          g.fillText(PORTS[id].name, x + 7, y + 4);
+          g.strokeText(PORTS[id].name, tx, y + 4 + dy);
+          g.fillText(PORTS[id].name, tx, y + 4 + dy);
+          g.textAlign = 'left';
         }
       }
       // 船

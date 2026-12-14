@@ -1,6 +1,12 @@
 import React, { useState } from 'react';
 import { PlayerState, Port } from '../types/game';
-import { PORTS, SHIPS } from '../data/gameData';
+import { PORTS } from '../data/gameData';
+import { fleetStats, hasRole, rationsPerDay, rationDays } from '../fleet/fleet';
+
+const REGION_LABEL: Record<Port['region'], string> = {
+  Iberia: '伊比利', 'Northern Europe': '北歐', Mediterranean: '地中海', Africa: '非洲', Arabia: '阿拉伯海',
+  India: '印度', 'Southeast Asia': '東南亞', 'East Asia': '東亞',
+};
 import { 
   Anchor, 
   Utensils, 
@@ -29,8 +35,9 @@ export const HarborView: React.FC<HarborViewProps> = ({
   selectedDestination
 }) => {
   const currentPort: Port = PORTS[player.currentPort];
-  const ship = SHIPS[player.shipType];
-  const hasMaria = player.hiredOfficers.includes('maria'); // Maria gives +15% sailing speed
+  const ship = fleetStats(player); // 艦隊航速＝最慢那艘
+  const hasMaria = hasRole(player, 'navigator'); // 航海士：航速 +15%
+  const eat = rationsPerDay(player);
 
   return (
     <div className="flex flex-col h-full space-y-4">
@@ -54,8 +61,8 @@ export const HarborView: React.FC<HarborViewProps> = ({
         <div className="flex items-center gap-3 text-xs font-mono">
           <div className="px-2.5 py-1 rounded bg-black/40 border border-slate-700">
             <span className="text-slate-400">淡水糧草: </span>
-            <strong className={player.supplies.rations < 10 ? 'text-red-400' : 'text-emerald-300'}>
-              {player.supplies.rations} 天
+            <strong className={rationDays(player) < 10 ? 'text-red-400' : 'text-emerald-300'}>
+              {player.supplies.rations} 份（{rationDays(player)} 天）
             </strong>
           </div>
           <div className="px-2.5 py-1 rounded bg-black/40 border border-slate-700">
@@ -83,10 +90,10 @@ export const HarborView: React.FC<HarborViewProps> = ({
             <div className="p-3 rounded bg-[#121b27] border border-slate-700 space-y-2">
               <div className="flex items-center justify-between text-xs">
                 <span className="font-bold text-amber-200">糧食與淡水 (Rations)</span>
-                <span className="text-slate-400 font-mono">5 G / 天</span>
+                <span className="text-slate-400 font-mono">5 G / 份</span>
               </div>
               <p className="text-[11px] text-slate-400">
-                出海航行每日消耗 1 天份。缺糧將引發壞血病與水手死亡。
+                每艘船每天吃 1 份（艦隊 {player.fleet.length} 艘＝每天 {eat} 份）。缺糧將引發壞血病與水手死亡。
               </p>
               <div className="flex items-center gap-2 pt-1">
                 <button
@@ -98,7 +105,7 @@ export const HarborView: React.FC<HarborViewProps> = ({
                   disabled={player.gold < 50}
                   className="flex-1 py-1 rounded bg-[#2b3c50] hover:bg-[#384e68] border border-slate-600 text-slate-200 text-xs font-mono disabled:opacity-30 cursor-pointer"
                 >
-                  +10 天 (50G)
+                  +10 份 (50G)
                 </button>
                 <button
                   onClick={() => {
@@ -109,7 +116,7 @@ export const HarborView: React.FC<HarborViewProps> = ({
                   disabled={player.gold < 150}
                   className="flex-1 py-1 rounded bg-amber-700 hover:bg-amber-600 border border-amber-500 text-amber-100 text-xs font-mono font-bold disabled:opacity-30 cursor-pointer"
                 >
-                  +30 天 (150G)
+                  +30 份 (150G)
                 </button>
               </div>
             </div>
@@ -209,7 +216,7 @@ export const HarborView: React.FC<HarborViewProps> = ({
               const route = portRoute(player.currentPort, targetKey);
               const distDays = route ? estimateDays(route.length, ship.speed, hasMaria) : 99;
 
-              const isRiskShortage = player.supplies.rations < distDays;
+              const isRiskShortage = player.supplies.rations < distDays * eat;
               const isSelected = selectedDestination === targetKey;
 
               return (
@@ -224,19 +231,19 @@ export const HarborView: React.FC<HarborViewProps> = ({
                 >
                   <div className="flex items-center gap-3">
                     <div className="w-8 h-8 rounded bg-[#1e2d3d] border border-slate-600 flex items-center justify-center font-bold text-amber-300 font-cinzel text-xs">
-                      {targetPort.region.slice(0, 2)}
+                      {REGION_LABEL[targetPort.region].slice(0, 2)}
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
                         <h4 className="font-bold text-amber-200 text-sm">{targetPort.name}</h4>
                         <span className="text-xs text-slate-400 font-mono">({targetPort.englishName})</span>
                         <span className="text-[10px] px-1.5 py-0.2 rounded bg-black/40 text-slate-300">
-                          {targetPort.region}
+                          {REGION_LABEL[targetPort.region]}
                         </span>
                       </div>
                       <div className="flex items-center gap-3 text-xs text-slate-400 font-mono mt-0.5">
                         <span>預估航程: <strong className="text-amber-300">{distDays} 天</strong></span>
-                        <span>最低淡水要求: {distDays} 天份</span>
+                        <span>需要糧水: {distDays * eat} 份</span>
                       </div>
                     </div>
                   </div>

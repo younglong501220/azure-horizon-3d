@@ -159,3 +159,81 @@ export function PlayerShip({ sim, env, shipType, follow, fx: shipFx }: {
 }
 
 useGLTF.preload(SHIP_URL, false, true);
+
+/** 編隊位置：第 i 艘護航艦在旗艦後方的距離與左右偏移（V 字隊形） */
+export const FORMATION: Array<{ back: number; side: number }> = [
+  { back: 10, side: -7 },
+  { back: 10, side: 7 },
+  { back: 20, side: -12 },
+  { back: 20, side: 12 },
+];
+
+/**
+ * 艦隊其他船：沿著旗艦走過的航跡跟在後面（V 字隊形）。
+ * 側邊位置如果是陸地，就慢慢收回航跡正後方，避免開上岸。
+ */
+export function FleetEscorts({ sim, env, types, isWater }: {
+  sim: React.MutableRefObject<VoyageSim>;
+  env: React.MutableRefObject<EnvState>;
+  types: string[];
+  isWater: (x: number, z: number) => boolean;
+}) {
+  const refs = useRef<Array<THREE.Group | null>>([]);
+  // 航跡：每走 1 單位記一個點（最新的在最後）
+  const trail = useRef<Array<{ x: number; z: number; h: number }>>([]);
+  const lat = useRef(FORMATION.map((f) => f.side));
+  const pos = useRef(FORMATION.map(() => ({ x: NaN, z: NaN, h: 0 })));
+
+  useFrame((_, rawDt) => {
+    const dt = Math.min(rawDt, 0.05);
+    const s = sim.current;
+    const tr = trail.current;
+    const last = tr[tr.length - 1];
+    if (!last || Math.hypot(s.x - last.x, s.z - last.z) > 1) {
+      tr.push({ x: s.x, z: s.z, h: s.heading });
+      if (tr.length > 60) tr.shift();
+    }
+    const t = env.current.time, amp = env.current.waveAmp;
+    types.forEach((_, i) => {
+      const g = refs.current[i];
+      const f = FORMATION[i];
+      if (!g || !f) return;
+      // 從旗艦往回沿航跡找距離 back 的點
+      let need = f.back, px = s.x, pz = s.z, ph = s.heading;
+      for (let k = tr.length - 1; k >= 0 && need > 0; k--) {
+        const q = tr[k];
+        const d = Math.hypot(px - q.x, pz - q.z);
+        if (d >= need) { const u = need / d; px += (q.x - px) * u; pz += (q.z - pz) * u; need = 0; break; }
+        need -= d; px = q.x; pz = q.z; ph = q.h;
+      }
+      if (need > 0) { px -= Math.sin(ph) * need; pz += Math.cos(ph) * need; }
+      // 側邊偏移（右手方向 = (cos h, sin h)）
+      const rx = Math.cos(ph), rz = Math.sin(ph);
+      const ok = isWater(px + rx * f.side * 1.3, pz + rz * f.side * 1.3);
+      lat.current[i] += ((ok ? f.side : 0) - lat.current[i]) * Math.min(1, dt * 0.8);
+      const tx = px + rx * lat.current[i], tz = pz + rz * lat.current[i];
+      const p = pos.current[i];
+      if (Number.isNaN(p.x)) { p.x = tx; p.z = tz; p.h = ph; }
+      const k = Math.min(1, dt * 3);
+      p.x += (tx - p.x) * k; p.z += (tz - p.z) * k;
+      let dh = ph - p.h; while (dh > Math.PI) dh -= Math.PI * 2; while (dh < -Math.PI) dh += Math.PI * 2;
+      p.h += dh * k;
+      const h = waveHeight(p.x, p.z, t, amp);
+      g.position.set(p.x, h * 0.85, p.z);
+      g.rotation.set(0, 0, 0);
+      g.rotateY(-p.h);
+      g.rotateZ(Math.sin(t * 0.8 + i * 1.7) * 0.04);
+      g.rotateX(Math.sin(t * 0.6 + i) * 0.025);
+    });
+  });
+
+  return (
+    <>
+      {types.slice(0, FORMATION.length).map((ty, i) => (
+        <group key={i} ref={(el) => { refs.current[i] = el; }}>
+          <ShipModel shipType={ty} />
+        </group>
+      ))}
+    </>
+  );
+}

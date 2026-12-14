@@ -8,11 +8,15 @@ import {
   Port 
 } from './types/game';
 import { PORTS, SHIPS, OFFICERS } from './data/gameData';
+import {
+  MAX_FLEET, migrateSave, newShip, shipMaxHp, buyCost, sellValue, clampToFleet, fleetStats, hasRole, rationsPerDay, crewShares,
+} from './fleet/fleet';
+import type { EnemyShip } from './types/game';
 import { sound } from './utils/audio';
 
 // Components
 import { SeaChart } from './components/SeaChart';
-import { portRoute } from './world/navigation';
+import { portRoute, portAnchor } from './world/navigation';
 import type { DayReport, SeaEventState } from './voyage/VoyageScreen';
 import type { SeaEventKind } from './voyage/scene/SeaEvents';
 import type { PortView } from './port/PortScreen';
@@ -52,10 +56,9 @@ const INITIAL_PLAYER_STATE: PlayerState = {
   currentPort: 'lisbon',
   isSailing: false,
   sailingInfo: null,
-  shipType: 'caravel',
-  shipHp: 100,
-  shipRefit: { cannonRefit: 0, hullReinforced: false, expandedHold: false },
+  fleet: [{ uid: 's1', name: '聖瑪麗亞號', type: 'caravel', hp: 100, refit: { cannonRefit: 0, hullReinforced: false, expandedHold: false }, captain: null }],
   crew: 20,
+  saveVersion: 2,
   crewMorale: 85,
   supplies: { rations: 35, ammo: 25, timber: 5 },
   cargo: {},
@@ -71,9 +74,10 @@ export default function App() {
     try {
       const saved = localStorage.getItem(SAVE_KEY);
       if (saved) {
-        const p = JSON.parse(saved) as PlayerState;
-        if (p.currentPort === '倫敦') p.currentPort = 'london';
-        return p;
+        const raw = JSON.parse(saved) as Record<string, unknown>;
+        if (raw.currentPort === '倫敦') raw.currentPort = 'london';
+        // 舊存檔（只有一艘船）自動轉成艦隊格式
+        return migrateSave(raw, INITIAL_PLAYER_STATE);
       }
     } catch {
       // Ignore
@@ -115,6 +119,9 @@ export default function App() {
   useEffect(() => {
     if (import.meta.env.VITE_TEST === '1') {
       (window as unknown as Record<string, unknown>).__seaEvent = (kind: SeaEventKind) => setSeaEvent({ id: Date.now(), kind, text: '', impacted: false });
+      (window as unknown as Record<string, unknown>).__combat = () => combatRef.current();
+      (window as unknown as Record<string, unknown>).__player = () => playerRef.current;
+      (window as unknown as Record<string, unknown>).__nav = { portRoute, portAnchor };
     }
   }, []);
 
@@ -295,62 +302,90 @@ export default function App() {
   };
 
   // 3. Shipyard handlers
-  const handleRepairShip = (cost: number, useTimber: boolean) => {
-    const ship = SHIPS[player.shipType];
-    const maxHp = Math.floor(ship.maxHp * (player.shipRefit.hullReinforced ? 1.25 : 1));
-
-    if (useTimber) {
-      const timberNeeded = Math.ceil((maxHp - player.shipHp) / 15);
-      setPlayer((prev) => ({
-        ...prev,
-        shipHp: maxHp,
-        supplies: {
-          ...prev.supplies,
-          timber: Math.max(0, prev.supplies.timber - timberNeeded)
-        }
-      }));
-      addLog(`使用 ${timberNeeded} 塊備用硬木板修整完畢，旗艦船體耐久完全恢復！`, 'success');
-    } else {
-      setPlayer((prev) => ({
-        ...prev,
-        gold: prev.gold - cost,
-        shipHp: maxHp
-      }));
-      addLog(`造船廠師傅精心檢修完畢，船身耐久度恢復至 ${maxHp} 點！`, 'success');
-    }
+  /** 修理：uid 指定一艘，'all' 修全艦隊 */
+  const handleRepairShip = (uid: string, cost: number, useTimber: boolean) => {
+    const targets = player.fleet.filter((sh) => uid === 'all' || sh.uid === uid);
+    const missing = targets.reduce((a, sh) => a + Math.max(0, shipMaxHp(sh) - sh.hp), 0);
+    if (missing <= 0) return;
+    const timberNeeded = Math.ceil(missing / 15);
+    if (useTimber ? player.supplies.timber < timberNeeded : player.gold < cost) return;
+    setPlayer((prev) => ({
+      ...prev,
+      gold: useTimber ? prev.gold : prev.gold - cost,
+      supplies: useTimber ? { ...prev.supplies, timber: Math.max(0, prev.supplies.timber - timberNeeded) } : prev.supplies,
+      fleet: prev.fleet.map((sh) => (uid === 'all' || sh.uid === uid ? { ...sh, hp: shipMaxHp(sh) } : sh)),
+    }));
+    const who = uid === 'all' ? '全艦隊' : `【${targets[0].name}】`;
+    addLog(useTimber ? `使用 ${timberNeeded} 塊備用硬木板，${who}船體耐久完全恢復！` : `造船廠師傅檢修完畢，${who}船體耐久完全恢復！`, 'success');
   };
 
-  const handleBuyShip = (shipId: string, cost: number) => {
-    const newShip = SHIPS[shipId];
-    if (!newShip || player.gold < cost) return;
+  /** 造船廠買船：加入艦隊（最多 5 艘） */
+  const handleBuyShip = (shipId: string) => {
+    const def = SHIPS[shipId];
+    const cost = buyCost(shipId);
+    if (!def || player.gold < cost || player.fleet.length >= MAX_FLEET) return;
+    const ship = newShip(shipId, player.fleet);
+    setPlayer((prev) => ({ ...prev, gold: prev.gold - cost, fame: prev.fame + 200, fleet: [...prev.fleet, ship] }));
+    addLog(`🎉 新船【${ship.name}】（${def.name}）下水，加入艦隊！目前艦隊 ${player.fleet.length + 1} 艘。`, 'gold');
+  };
 
+  const handleSellShip = (uid: string) => {
+    const ship = player.fleet.find((sh) => sh.uid === uid);
+    if (!ship || player.fleet.length <= 1) return;
+    const value = sellValue(ship);
+    const res = clampToFleet({ ...player, fleet: player.fleet.filter((sh) => sh.uid !== uid) });
+    setPlayer((prev) => {
+      const r = clampToFleet({ ...prev, fleet: prev.fleet.filter((sh) => sh.uid !== uid) });
+      return { ...r.player, gold: prev.gold + value };
+    });
+    addLog(`💰 賣掉了【${ship.name}】，收入 ${value.toLocaleString()} G。${res.lostCrew ? `多出的 ${res.lostCrew} 名水手離隊。` : ''}${res.lostCargo ? `貨艙不足，${res.lostCargo} 箱貨物折價出清。` : ''}`, 'gold');
+  };
+
+  /** 換旗艦：把這艘移到第一位，原本的船長回旗艦當幕僚 */
+  const handleSetFlagship = (uid: string) => {
+    const ship = player.fleet.find((sh) => sh.uid === uid);
+    if (!ship || player.fleet[0].uid === uid) return;
+    setPlayer((prev) => {
+      const t = prev.fleet.find((sh) => sh.uid === uid)!;
+      return { ...prev, fleet: [{ ...t, captain: null }, ...prev.fleet.filter((sh) => sh.uid !== uid)] };
+    });
+    addLog(`🚩 提督將旗艦改為【${ship.name}】！`, 'gold');
+  };
+
+  /** 分派船長：officerId 為 null 表示讓該船由水手長代理 */
+  const handleAssignCaptain = (uid: string, officerId: string | null) => {
+    setPlayer((prev) => ({
+      ...prev,
+      fleet: prev.fleet.map((sh, i) => {
+        if (i === 0) return sh;
+        if (sh.uid === uid) return { ...sh, captain: officerId };
+        if (officerId && sh.captain === officerId) return { ...sh, captain: null };
+        return sh;
+      }),
+    }));
+    const ship = player.fleet.find((sh) => sh.uid === uid);
+    const off = officerId ? OFFICERS.find((o) => o.id === officerId) : null;
+    if (ship) addLog(off ? `🧭 任命【${off.name}】擔任【${ship.name}】船長。` : `【${ship.name}】改由水手長代理指揮。`, 'normal');
+  };
+
+  const handleUpgradeRefit = (uid: string, type: 'hull' | 'cannon' | 'hold', cost: number) => {
+    if (player.gold < cost) return;
     setPlayer((prev) => ({
       ...prev,
       gold: prev.gold - cost,
-      fame: prev.fame + 200,
-      shipType: shipId,
-      shipHp: newShip.maxHp,
-      crew: Math.min(prev.crew, newShip.maxCrew),
-      shipRefit: { cannonRefit: 0, hullReinforced: false, expandedHold: false }
+      fleet: prev.fleet.map((sh) => {
+        if (sh.uid !== uid) return sh;
+        const refit = { ...sh.refit };
+        if (type === 'hull') refit.hullReinforced = true;
+        else if (type === 'cannon') refit.cannonRefit += 4;
+        else refit.expandedHold = true;
+        const next = { ...sh, refit };
+        if (type === 'hull') next.hp = Math.min(shipMaxHp(next), sh.hp + Math.floor(shipMaxHp(next) - shipMaxHp(sh)));
+        return next;
+      }),
     }));
-    addLog(`🎉 恭喜！你購入了全新的雄偉旗艦【${newShip.name}】！揚帆馳騁七海！`, 'gold');
-  };
-
-  const handleUpgradeRefit = (type: 'hull' | 'cannon' | 'hold', cost: number) => {
-    if (player.gold < cost) return;
-    setPlayer((prev) => {
-      const refit = { ...prev.shipRefit };
-      if (type === 'hull') refit.hullReinforced = true;
-      else if (type === 'cannon') refit.cannonRefit += 4;
-      else if (type === 'hold') refit.expandedHold = true;
-
-      return {
-        ...prev,
-        gold: prev.gold - cost,
-        shipRefit: refit
-      };
-    });
-    addLog(`造船廠順利完成了艦體專業改裝項目！`, 'success');
+    const ship = player.fleet.find((sh) => sh.uid === uid);
+    addLog(`造船廠完成了【${ship?.name ?? ''}】的改裝工程！`, 'success');
   };
 
   // 4. Guild handlers
@@ -449,32 +484,35 @@ export default function App() {
     addLog(`⛵ 旗艦拔錨啟航！全艦向目標港口【${PORTS[destinationPortId].name}】全速航行！預計航程 ${totalDays} 天。`, 'gold');
   };
 
+  const combatRef = useRef<() => void>(() => undefined);
   const handleTriggerCombat = () => {
-    const enemyTypes = [
-      { name: '巴巴里海盜巡防艦', cannons: 14, maxHp: 160, crew: 45 },
-      { name: '西印度掠奪者艦隊', cannons: 20, maxHp: 240, crew: 75 },
-      { name: '黑旗私掠船「復仇號」', cannons: 18, maxHp: 210, crew: 60 }
+    // 敵方艦隊規模跟著我方艦隊大小走（1 艘船只會遇到 1 艘海盜）
+    const n = player.fleet.length;
+    const count = n <= 1 ? 1 : n <= 3 ? 1 + Math.floor(Math.random() * 2) : 2 + Math.floor(Math.random() * 2);
+    const TEMPLATES: Array<Omit<EnemyShip, 'maxHp'>> = [
+      { name: '巴巴里海盜巡防艦', type: 'frigate', cannons: 14, hp: 160, crew: 45 },
+      { name: '西印度掠奪者', type: 'galleon', cannons: 20, hp: 240, crew: 75 },
+      { name: '黑旗私掠船「復仇號」', type: 'frigate', cannons: 18, hp: 210, crew: 60 },
+      { name: '海盜快船', type: 'caravel', cannons: 8, hp: 110, crew: 30 },
+      { name: '海盜武裝商船', type: 'carrack', cannons: 12, hp: 180, crew: 50 },
     ];
-    const picked = enemyTypes[Math.floor(Math.random() * enemyTypes.length)];
-
-    setCombatState({
-      targetKey: player.sailingInfo?.destination || 'lisbon',
-      totalDays: player.sailingInfo?.totalDays || 5,
-      currentDay: player.sailingInfo?.currentDay || 1,
-      enemyName: picked.name,
-      enemyShipType: 'Corsair Frigate',
-      enemyHp: picked.maxHp,
-      enemyMaxHp: picked.maxHp,
-      enemyCrew: picked.crew,
-      enemyCannons: picked.cannons,
-      enemyType: 'pirate',
-      playerTurn: true,
-      round: 1,
-      logs: ['⚔️ 海盜戰艦封鎖了迎風航道，兩艦距離 200 碼，戰鬥開始！']
-    });
-
-    addLog(`⚔️ 警報！遭遇【${picked.name}】攔截突襲！進入海上砲戰！`, 'combat');
+    const leaders = ['「紅鬍子」', '「獨臂」馬可', '「海蛇」薩利姆', '「黑寡婦」伊莎', '「鐵錨」漢斯'];
+    // 我方火力越強，遇到的海盜也越兇（只有初始小船時維持 2D 版的強度）
+    const power = fleetStats(player).cannons;
+    const scale = Math.max(1, Math.min(3.2, power / 30));
+    const enemies: EnemyShip[] = [];
+    for (let i = 0; i < count; i++) {
+      const t = TEMPLATES[Math.floor(Math.random() * (i === 0 ? 3 : TEMPLATES.length))];
+      const hp = Math.round(t.hp * scale);
+      const name = `${scale >= 1.8 ? '重武裝' : ''}${t.name}${i === 0 ? '' : '（僚艦）'}`;
+      enemies.push({ ...t, name, hp, maxHp: hp, cannons: Math.round(t.cannons * Math.min(scale, 2.6)), crew: Math.round(t.crew * Math.min(scale, 2.2)) });
+    }
+    const fleetName = count > 1 ? `海盜頭目${leaders[Math.floor(Math.random() * leaders.length)]}的艦隊` : enemies[0].name;
+    setCombatState({ fleetName, enemies });
+    addLog(`⚔️ 警報！遭遇【${fleetName}】${count > 1 ? `（${count} 艘）` : ''}攔截突襲！進入海上砲戰！`, 'combat');
   };
+
+  combatRef.current = handleTriggerCombat;
 
   // Combat Turn Resolution
   // 3D 航行：每過一天（可能一次好幾天，例如 4x 快轉時）
@@ -506,12 +544,13 @@ export default function App() {
       let crew = prev.crew;
       let morale = prev.crewMorale;
       let { year: y, month: m, day: dd } = prev.date;
-      const hasPedro = prev.hiredOfficers.includes('pedro');
+      const hasPedro = hasRole(prev, 'first_mate');
+      const eat = rationsPerDay(prev); // 每艘船每天 1 份
       for (let d = 0; d < r.days; d++) {
-        rations = Math.max(0, rations - 1);
+        rations = Math.max(0, rations - eat);
         morale = Math.max(10, morale - (hasPedro ? 1 : 2));
         if (rations <= 0) {
-          crew -= Math.min(crew, 2);
+          crew -= Math.min(crew, 2 * eat);
           morale = Math.max(5, morale - 10);
         }
         dd += 1;
@@ -549,14 +588,17 @@ export default function App() {
   // 事件動畫播到「命中」那一刻才結算效果
   const handleSeaEventImpact = (kind: SeaEventKind) => {
     const cur = playerRef.current;
-    const hasMaria = cur.hiredOfficers.includes('maria');
-    const hasPedro = cur.hiredOfficers.includes('pedro');
+    const hasMaria = hasRole(cur, 'navigator');
+    const hasPedro = hasRole(cur, 'first_mate');
     let text = '';
     if (kind === 'storm') {
-      const dmg = hasMaria ? 12 : Math.floor(Math.random() * 20) + 15;
-      setPlayer((prev) => ({ ...prev, shipHp: Math.max(1, prev.shipHp - dmg) }));
-      text = `巨浪重重拍上甲板！船體受損 ${dmg}${hasMaria ? '（航海士瑪麗亞穩住航向，損害減輕）' : ''}`;
-      addLog(`⛈️ 巨浪猛烈拍擊船身！旗艦受到 ${dmg} 點風浪損害！`, 'danger');
+      // 每艘船各自挨浪
+      const dmgs = cur.fleet.map(() => (hasMaria ? 8 + Math.floor(Math.random() * 6) : Math.floor(Math.random() * 20) + 15));
+      const total = dmgs.reduce((a, b) => a + b, 0);
+      setPlayer((prev) => ({ ...prev, fleet: prev.fleet.map((sh, i) => ({ ...sh, hp: Math.max(1, sh.hp - (dmgs[i] ?? 0)) })) }));
+      const who = cur.fleet.length > 1 ? `全艦隊 ${cur.fleet.length} 艘共受損 ${total}` : `船體受損 ${total}`;
+      text = `巨浪重重拍上甲板！${who}${hasMaria ? '（航海士穩住航向，損害減輕）' : ''}`;
+      addLog(`⛈️ 巨浪猛烈拍擊船身！${who}！`, 'danger');
       sound.playCannon();
     } else if (kind === 'dolphins') {
       setPlayer((prev) => ({ ...prev, crewMorale: Math.min(100, prev.crewMorale + 10) }));
@@ -578,8 +620,9 @@ export default function App() {
     } else if (kind === 'kraken') {
       const dmg = Math.floor((Math.floor(Math.random() * 18) + 18) * (hasPedro ? 0.6 : 1));
       const lost = hasPedro ? Math.floor(Math.random() * 2) : Math.floor(Math.random() * 3) + 1;
-      setPlayer((prev) => ({ ...prev, shipHp: Math.max(1, prev.shipHp - dmg), crew: Math.max(1, prev.crew - lost), fame: prev.fame + 60 }));
-      text = `巨大觸手捲住船身！船體受損 ${dmg}、船員落海 ${lost} 人。砲手開火擊退海怪，聲望 +60`;
+      // 海怪纏住的是旗艦
+      setPlayer((prev) => ({ ...prev, fleet: prev.fleet.map((sh, i) => (i === 0 ? { ...sh, hp: Math.max(1, sh.hp - dmg) } : sh)), crew: Math.max(1, prev.crew - lost), fame: prev.fame + 60 }));
+      text = `巨大觸手捲住旗艦！船體受損 ${dmg}、船員落海 ${lost} 人。砲手開火擊退海怪，聲望 +60`;
       addLog(`🐙 觸手海怪襲擊！船體 -${dmg}、船員 -${lost}，終於擊退海怪，聲望 +60。`, 'danger');
       sound.playCannon();
     } else if (kind === 'pirate') {
@@ -595,24 +638,41 @@ export default function App() {
 
   // 即時海戰結束：沿用 2D 版的獎勵
   const handleBattleEnd = (r: BattleEnd) => {
-    const enemy = combatState?.enemyName ?? '海盜船';
+    const enemy = combatState?.fleetName ?? '海盜船';
     setCombatState(null);
     if (r.kind === 'defeat') {
-      setGameOverReason('旗艦在激烈的海戰砲火中主桅折斷被擊沉，你的航海傳奇在此落幕...');
+      setGameOverReason('艦隊在激烈的海戰砲火中全數沉沒，你的航海傳奇在此落幕...');
       return;
     }
-    setPlayer((prev) => ({
-      ...prev,
-      shipHp: Math.max(1, r.playerHp),
-      crew: r.playerCrew,
-      gold: prev.gold + r.loot,
-      fame: prev.fame + r.fame,
-      supplies: r.loot > 0 ? { ...prev.supplies, ammo: prev.supplies.ammo + 10 } : prev.supplies
-    }));
-    if (r.kind === 'victory') addLog(`🎉 大捷！敵艦【${enemy}】被擊沉入海！搜括戰利品獲得 ${r.loot.toLocaleString()} G 及 ${r.fame} 聲望！`, 'success');
-    else if (r.kind === 'capture') addLog(`🏴 跳幫奪船！【${enemy}】船員投降，繳獲 ${r.loot.toLocaleString()} G 及 ${r.fame} 聲望！`, 'success');
-    else if (r.kind === 'escape') addLog('💨 成功藉助順風甩開了海盜船的追擊，繼續航行！', 'success');
+    const prev = playerRef.current;
+    const sunkNames = prev.fleet.filter((sh) => r.ships.find((x) => x.uid === sh.uid)?.sunk).map((sh) => sh.name);
+    let fleet = prev.fleet
+      .filter((sh) => !r.ships.find((x) => x.uid === sh.uid)?.sunk)
+      .map((sh) => { const x = r.ships.find((y) => y.uid === sh.uid); return x ? { ...sh, hp: Math.max(1, x.hp) } : sh; });
+    // 旗艦沉了：下一艘接任旗艦
+    if (fleet.length && fleet[0].uid !== prev.fleet[0].uid) fleet[0] = { ...fleet[0], captain: null };
+    // 奪下的船：艦隊有空位就編入（船況很差），否則拆賣
+    const joined: string[] = [];
+    let soldCaptured = 0;
+    for (const c of r.captured) {
+      if (fleet.length < MAX_FLEET) {
+        const ns = newShip(c.type, fleet, 0.3);
+        fleet = [...fleet, ns];
+        joined.push(ns.name);
+      } else soldCaptured += Math.floor(buyCost(c.type) * 0.25);
+    }
+    const next = clampToFleet({
+      ...prev, fleet, crew: r.playerCrew, gold: prev.gold + r.loot + soldCaptured, fame: prev.fame + r.fame,
+      supplies: r.loot > 0 ? { ...prev.supplies, ammo: prev.supplies.ammo + 10 } : prev.supplies,
+    });
+    setPlayer(next.player);
+    if (r.kind === 'victory' || r.kind === 'capture') addLog(`🎉 大捷！擊敗【${enemy}】！搜括戰利品獲得 ${r.loot.toLocaleString()} G 及 ${r.fame} 聲望！`, 'success');
+    else if (r.kind === 'escape') addLog('💨 艦隊藉助順風甩開了海盜的追擊，繼續航行！', 'success');
     else addLog(`🏳 【${enemy}】受創逃走，我們繼續航行。`, 'normal');
+    if (joined.length) addLog(`🏴 跳幫奪下的敵船編入艦隊：${joined.join('、')}（船況很差，記得進港修理）。`, 'gold');
+    if (soldCaptured) addLog(`🏴 艦隊已滿 ${MAX_FLEET} 艘，奪來的船拆賣換得 ${soldCaptured.toLocaleString()} G。`, 'gold');
+    if (sunkNames.length) addLog(`☠️ 我方【${sunkNames.join('、')}】在海戰中沉沒……`, 'danger');
+    if (next.lostCargo) addLog(`📦 貨艙變小，${next.lostCargo} 箱貨物只好丟進海裡。`, 'danger');
   };
 
   // 入港（自動航行抵達目的地，或手動開到任何港口旁按「入港」）
@@ -692,6 +752,9 @@ export default function App() {
                   player={player}
                   onRepair={handleRepairShip}
                   onBuyShip={handleBuyShip}
+                  onSellShip={handleSellShip}
+                  onSetFlagship={handleSetFlagship}
+                  onAssignCaptain={handleAssignCaptain}
                   onUpgradeRefit={handleUpgradeRefit}
                 />
               )}

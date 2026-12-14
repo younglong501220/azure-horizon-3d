@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { PlayerState, Officer } from '../types/game';
-import { PORTS, SHIPS, OFFICERS, TAVERN_RUMORS } from '../data/gameData';
+import { PORTS, OFFICERS, TAVERN_RUMORS } from '../data/gameData';
+import { fleetStats } from '../fleet/fleet';
 import { 
   Beer, 
   Users, 
@@ -39,7 +40,7 @@ export const TavernView: React.FC<TavernViewProps> = ({
   const [gameOutcome, setGameOutcome] = useState<{ msg: string; won: boolean } | null>(null);
 
   const port = PORTS[player.currentPort];
-  const ship = SHIPS[player.shipType];
+  const ship = fleetStats(player); // 全艦隊合計
   const neededCrew = Math.max(0, ship.maxCrew - player.crew);
   const crewCostPerPerson = 25;
 
@@ -165,7 +166,7 @@ export const TavernView: React.FC<TavernViewProps> = ({
           <UserPlus className="w-3.5 h-3.5" />
           <span>聘僱大副與航海士</span>
           <span className="text-[10px] bg-amber-950 px-1.5 py-0.2 rounded-full font-mono text-amber-300">
-            {player.hiredOfficers.length}/4
+            {player.hiredOfficers.length}/{OFFICERS.length}
           </span>
         </button>
 
@@ -228,7 +229,7 @@ export const TavernView: React.FC<TavernViewProps> = ({
                   <h3 className="font-bold text-amber-100 text-sm">招募水手 (Recruit Crew)</h3>
                 </div>
                 <span className="text-xs font-mono text-slate-300">
-                  水手編制: <strong className="text-amber-300">{player.crew}</strong> / {ship.maxCrew} 人 (最低操舵需求: {ship.minCrew} 人)
+                  全艦隊水手: <strong className="text-amber-300">{player.crew}</strong> / {ship.maxCrew} 人 (最低操舵需求: {ship.minCrew} 人)
                 </span>
               </div>
 
@@ -265,7 +266,7 @@ export const TavernView: React.FC<TavernViewProps> = ({
 
         {activeSection === 'officers' && (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {OFFICERS.map((officer: Officer) => {
+            {OFFICERS.filter((o) => !o.ports || o.ports.includes(player.currentPort) || player.hiredOfficers.includes(o.id)).map((officer: Officer) => {
               const isHired = player.hiredOfficers.includes(officer.id);
 
               return (
@@ -293,6 +294,7 @@ export const TavernView: React.FC<TavernViewProps> = ({
                       <Sparkles className="w-3.5 h-3.5 shrink-0 text-amber-400" />
                       <span>{officer.bonusDesc}</span>
                     </div>
+                    <div className="mt-1.5 text-[11px] text-cyan-200">⚓ 當分艦船長：{officer.captainDesc}</div>
                   </div>
 
                   <div className="mt-3.5 pt-2 border-t border-slate-700/60 flex items-center justify-between">

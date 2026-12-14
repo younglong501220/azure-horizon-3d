@@ -5,7 +5,8 @@ import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import type { OrbitControls as OrbitImpl } from 'three-stdlib';
 import { PlayerState, CombatState } from '../types/game';
-import { SHIPS } from '../data/gameData';
+import { OFFICERS } from '../data/gameData';
+import { shipMaxHp, shipCannons, shipDef, crewShares, officersOnShip, hasRole } from '../fleet/fleet';
 import { makeEnv, updateEnv } from '../voyage/scene/env';
 import { Ocean } from '../voyage/scene/Ocean';
 import { Lighting, Rain } from '../voyage/scene/WorldProps';
@@ -14,11 +15,25 @@ import { waveHeight } from '../voyage/scene/waves';
 import type { Weather } from '../voyage/voyageSim';
 import { makeLabelTexture } from '../three/label';
 import { sound } from '../utils/audio';
-import { BattleSim, BShip, Order, BattleResult, WIND } from './battleSim';
+import { BattleSim, BShip, Order, BattleResult, WIND, PlayerShipInit } from './battleSim';
 import '../voyage/voyage.css';
 import './battle.css';
 
 export interface BattleEnd extends BattleResult { loot: number; fame: number }
+
+/** 依船長（分艦）或幕僚（旗艦）決定每艘船的海戰加成 */
+function shipBonus(roles: string[], isFlag: boolean) {
+  const has = (r: string) => roles.includes(r);
+  return {
+    dmgMul: has('gunner') ? 1.35 : 1,
+    hitBonus: has('gunner') ? 0.06 : 0,
+    boardMul: has('first_mate') ? 1.25 : 1,
+    turnMul: has('navigator') ? 1.2 : 1,
+    speedMul: has('navigator') ? 1.08 : 1,
+    // 分艦沒有船長：由水手長代理，裝填稍慢
+    reloadMul: !isFlag && roles.length === 0 ? 1.15 : 1,
+  };
+}
 
 interface Props {
   player: PlayerState;
@@ -38,30 +53,35 @@ const ORDERS: Array<{ o: Order; key: string; icon: string; label: string; tip: s
 ];
 const SHIP_SCALE = 1.35;
 
-function BattleShip({ ship, sim, env, isPlayer, shipType }: { ship: () => BShip; sim: React.MutableRefObject<BattleSim>; env: React.MutableRefObject<ReturnType<typeof makeEnv>>; isPlayer: boolean; shipType: string }) {
+function BattleShip({ ship, sim, env, focused, onPick }: { ship: BShip; sim: React.MutableRefObject<BattleSim>; env: React.MutableRefObject<ReturnType<typeof makeEnv>>; focused: () => boolean; onPick?: () => void }) {
   const g = useRef<THREE.Group>(null);
   const ring = useRef<THREE.Mesh>(null);
+  const ringMat = useRef<THREE.MeshBasicMaterial>(null);
   const smoke = useRef<THREE.InstancedMesh>(null);
   const m4 = useMemo(() => new THREE.Matrix4(), []);
+  const isPlayer = ship.side === 'player';
   useFrame(() => {
-    const s = ship();
+    const s = ship;
     const t = env.current.time, a = env.current.waveAmp;
     if (!g.current) return;
-    const sink = Math.min(1, s.sinkT / 4);
+    const sink = s.state === 'sunk' ? 1 : s.state === 'sinking' ? Math.min(1, s.sinkT / 4) : 0;
+    g.current.visible = s.state !== 'sunk';
     g.current.position.set(s.x, waveHeight(s.x, s.z, t, a) * 0.7 - sink * 9, s.z);
     g.current.rotation.set(0, 0, 0);
     g.current.rotateY(-s.heading);
-    g.current.rotateZ(Math.sin(t * 0.9 + (isPlayer ? 0 : 2)) * 0.04 + sink * 0.5);
+    g.current.rotateZ(Math.sin(t * 0.9 + s.id * 1.3) * 0.04 + sink * 0.5 + (s.state === 'captured' ? 0.08 : 0));
     g.current.rotateX(sink * -0.35);
     if (ring.current) {
       ring.current.position.set(s.x, 0.7, s.z);
-      ring.current.visible = sink < 0.3;
-      ring.current.scale.setScalar(1 + Math.sin(t * 3) * 0.04);
+      const f = focused();
+      ring.current.visible = s.state === 'ok' || (s.state === 'sinking' && sink < 0.3);
+      ring.current.scale.setScalar((f ? 1.18 : 1) + Math.sin(t * (f ? 6 : 3)) * (f ? 0.07 : 0.04));
+      if (ringMat.current) ringMat.current.opacity = f ? 1 : isPlayer ? 0.7 : 0.55;
     }
     // 船體受損冒煙
     if (smoke.current) {
       const dmg = 1 - s.hp / s.maxHp;
-      const n = dmg > 0.45 ? Math.floor(8 + dmg * 14) : 0;
+      const n = s.state === 'sunk' ? 0 : dmg > 0.45 ? Math.floor(8 + dmg * 14) : 0;
       for (let i = 0; i < 22; i++) {
         if (i >= n) { m4.makeScale(0.001, 0.001, 0.001); smoke.current.setMatrixAt(i, m4); continue; }
         const k = ((sim.current.t * 0.45 + i / n) % 1);
@@ -74,14 +94,20 @@ function BattleShip({ ship, sim, env, isPlayer, shipType }: { ship: () => BShip;
   });
   return (
     <>
-      <group ref={g}>
+      <group ref={g} onClick={onPick ? (e) => { e.stopPropagation(); onPick(); } : undefined}>
         <group scale={SHIP_SCALE}>
-          <ShipModel shipType={isPlayer ? shipType : 'frigate'} stripe={isPlayer ? undefined : SAIL_STRIPE.pirate} />
+          <ShipModel shipType={ship.type} stripe={isPlayer ? undefined : SAIL_STRIPE.pirate} />
         </group>
+        {onPick && (
+          <mesh position={[0, 3, 0]}>
+            <boxGeometry args={[6, 8, 14]} />
+            <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+          </mesh>
+        )}
       </group>
       <mesh ref={ring} rotation={[-Math.PI / 2, 0, 0]}>
         <ringGeometry args={[5.4, 6, 48]} />
-        <meshBasicMaterial color={isPlayer ? '#ffd166' : '#ff5a3c'} transparent opacity={0.75} depthWrite={false} fog={false} />
+        <meshBasicMaterial ref={ringMat} color={isPlayer ? '#ffd166' : '#ff5a3c'} transparent opacity={0.75} depthWrite={false} fog={false} />
       </mesh>
       <instancedMesh ref={smoke} args={[undefined, undefined, 22]} frustumCulled={false}>
         <icosahedronGeometry args={[1, 1]} />
@@ -214,13 +240,18 @@ function CamFollow({ sim, follow }: { sim: React.MutableRefObject<BattleSim>; fo
   const last = useRef<THREE.Vector3 | null>(null);
   useFrame(() => {
     const s = sim.current;
-    const mid = new THREE.Vector3((s.p.x + s.e.x) / 2, 0, (s.p.z + s.e.z) / 2);
-    // 太遠時偏向玩家
-    if (s.dist > 60) mid.lerp(new THREE.Vector3(s.p.x, 0, s.p.z), 0.4);
-    follow.current.lerp(mid, 0.08);
+    // 看我方（權重 2）與還在打的敵船的中心
+    let x = 0, z = 0, w = 0;
+    for (const sh of s.ships) {
+      if (sh.state !== 'ok' && sh.state !== 'sinking') continue;
+      const k = sh.side === 'player' ? 2 : 1;
+      x += sh.x * k; z += sh.z * k; w += k;
+    }
+    if (w) follow.current.lerp(new THREE.Vector3(x / w, 0, z / w), 0.05);
     if (!last.current) {
       last.current = follow.current.clone();
-      const far = camera.aspect < 1 ? 1.7 : 1;
+      const n = Math.max(s.mine.length, s.foes.length);
+      const far = (camera.aspect < 1 ? 1.7 : 1) * (1 + (n - 1) * 0.12);
       camera.position.set(follow.current.x - 8 * far, 30 * far, follow.current.z + 40 * far);
       if (controls) { controls.target.copy(follow.current); controls.update(); }
       return;
@@ -233,25 +264,65 @@ function CamFollow({ sim, follow }: { sim: React.MutableRefObject<BattleSim>; fo
   return null;
 }
 
+/** 鏡頭只對準沒被 HUD 蓋住的區域（上方或右側的艦隊面板、下方的指令列） */
+function HudOffset({ head, ctrl }: { head: React.RefObject<HTMLDivElement | null>; ctrl: React.RefObject<HTMLDivElement | null> }) {
+  const { camera, size } = useThree() as unknown as { camera: THREE.PerspectiveCamera; size: { width: number; height: number } };
+  const cur = useRef({ x: 0, y: 0 });
+  const t = useRef(0);
+  const want = useRef({ x: 0, y: 0 });
+  useFrame((_, dt) => {
+    t.current -= dt;
+    if (t.current <= 0) {
+      t.current = 0.4;
+      const W = size.width, H = size.height;
+      const h = head.current?.getBoundingClientRect();
+      const c = ctrl.current?.getBoundingClientRect();
+      let left = 0, right = W, top = 0, bottom = H;
+      if (h && h.width > 0) {
+        if (h.left > W * 0.45 && h.width < W * 0.5) right = h.left; // 面板在右邊
+        else top = h.bottom;
+      }
+      if (c && c.height > 0 && c.top > H * 0.4) bottom = c.top;
+      const cx = (left + right) / 2, cy = (top + bottom) / 2;
+      want.current = { x: W / 2 - cx, y: H / 2 - cy };
+    }
+    const k = Math.min(1, dt * 4);
+    cur.current.x += (want.current.x - cur.current.x) * k;
+    cur.current.y += (want.current.y - cur.current.y) * k;
+    if (Math.abs(cur.current.x) < 0.5 && Math.abs(cur.current.y) < 0.5) { if (camera.view) camera.clearViewOffset(); return; }
+    camera.setViewOffset(size.width, size.height, cur.current.x, cur.current.y, size.width, size.height);
+  });
+  return null;
+}
+
 export default function BattleScreen(p: Props) {
   const { player, combat } = p;
-  const ship = SHIPS[player.shipType];
-  const maxHp = Math.floor(ship.maxHp * (player.shipRefit.hullReinforced ? 1.25 : 1));
   const sim = useRef<BattleSim>(null as unknown as BattleSim);
   if (!sim.current) {
-    sim.current = new BattleSim({
-      playerHp: player.shipHp, playerMaxHp: maxHp, playerCrew: player.crew, playerCannons: ship.cannons + player.shipRefit.cannonRefit, playerSpeed: ship.speed,
-      enemyHp: combat.enemyHp, enemyMaxHp: combat.enemyMaxHp, enemyCrew: combat.enemyCrew, enemyCannons: combat.enemyCannons,
-      hasVasco: player.hiredOfficers.includes('vasco'), hasPedro: player.hiredOfficers.includes('pedro'),
+    const shares = crewShares(player);
+    const ships: PlayerShipInit[] = player.fleet.map((sh, i) => {
+      const offs = officersOnShip(player, sh.uid);
+      const cap = sh.captain ? OFFICERS.find((o) => o.id === sh.captain) : null;
+      return {
+        uid: sh.uid, name: sh.name, type: sh.type,
+        hp: sh.hp, maxHp: shipMaxHp(sh), crew: shares[i], cannons: shipCannons(sh), speed: shipDef(sh).speed,
+        captain: i === 0 ? '提督' : cap ? cap.name.replace(/ \(.*\)/, '') : undefined,
+        ...shipBonus(offs.map((o) => o.role), i === 0),
+      };
     });
+    sim.current = new BattleSim({ ships, enemies: combat.enemies });
   }
   const s = sim.current;
   const env = useRef(makeEnv());
-  const follow = useRef(new THREE.Vector3((s.p.x + s.e.x) / 2, 0, (s.p.z + s.e.z) / 2));
+  const follow = useRef(new THREE.Vector3((s.lead.x + s.foes[0].x) / 2, 0, (s.lead.z + s.foes[0].z) / 2));
   const [speed, setSpeed] = useState<number>(1);
   const [, setTick] = useState(0);
-  const loot = useRef({ gold: 1200 + Math.floor(Math.random() * 1800), fame: 180 });
   const ended = useRef(false);
+  const headEl = useRef<HTMLDivElement>(null);
+  const ctrlEl = useRef<HTMLDivElement>(null);
+  const hasPurser = hasRole(player, 'purser');
+  // 戰利品：每艘擊沉／奪下的敵船各算一份（依敵船大小）
+  const lootRoll = useRef(s.foes.map(() => 1200 + Math.floor(Math.random() * 1800)));
 
   useEffect(() => {
     if (import.meta.env.VITE_TEST === '1') (window as unknown as Record<string, unknown>).__battle = s;
@@ -262,6 +333,7 @@ export default function BattleScreen(p: Props) {
     const down = (e: KeyboardEvent) => {
       const o = ORDERS.find((x) => x.key === e.key);
       if (o) { s.setOrder(o.o); setTick((t) => t + 1); }
+      if (e.key === 't' || e.key === 'T' || e.key === 'Tab') { e.preventDefault(); s.cycleFocus(); setTick((t) => t + 1); }
       if (e.key === ' ') { e.preventDefault(); setSpeed((v) => { if (v) { lastSpeed.current = v; return 0; } return lastSpeed.current; }); }
     };
     window.addEventListener('keydown', down);
@@ -270,19 +342,37 @@ export default function BattleScreen(p: Props) {
 
   const done = s.phase === 'done';
   const res = s.result;
+  const reward = useMemo(() => {
+    if (!res) return { gold: 0, fame: 0 };
+    let gold = 0, fame = 0;
+    s.foes.forEach((e, i) => {
+      const size = Math.max(0.6, e.maxHp / 200);
+      if (e.state === 'sinking' || e.state === 'sunk') { gold += Math.floor(lootRoll.current[i] * size); fame += 180; }
+      if (e.state === 'captured') { gold += Math.floor(lootRoll.current[i] * size * 1.4); fame += 240; }
+    });
+    if (res.kind === 'defeat' || res.kind === 'escape') return { gold: 0, fame: 0 };
+    return { gold: Math.floor(gold * (hasPurser ? 1.1 : 1)), fame };
+  }, [res, s, hasPurser]);
   const finish = () => {
     if (ended.current || !res) return;
     ended.current = true;
-    const capture = res.kind === 'capture';
-    p.onEnd({ ...res, loot: res.kind === 'victory' ? loot.current.gold : capture ? Math.floor(loot.current.gold * 1.4) : 0, fame: res.kind === 'victory' ? 180 : capture ? 240 : 0 });
+    p.onEnd({ ...res, loot: reward.gold, fame: reward.fame });
   };
   useEffect(() => { if (done && res && (res.kind === 'victory' || res.kind === 'capture')) sound.playFanfare(); }, [done, res]);
 
-  const pc = s.p, ec = s.e;
-  const reloadPct = Math.max(0, Math.min(1, 1 - pc.reload / pc.reloadTime));
+  const lead = s.lead;
+  const reloadPct = Math.max(0, Math.min(1, 1 - lead.reload / lead.reloadTime));
   const paused = speed === 0;
   const fighting = s.phase === 'fight' || s.phase === 'intro';
   const windDeg = (Math.atan2(WIND.x, -WIND.z) * 180) / Math.PI;
+  const pick = (id: number) => { s.setFocus(s.focus === id ? null : id); setTick((t) => t + 1); };
+  const stateTag = (sh: BShip) => sh.state === 'sinking' || sh.state === 'sunk' ? '沉沒' : sh.state === 'captured' ? '已奪下' : sh.state === 'fled' ? '逃走' : sh.boardWith !== null ? '接舷中' : '';
+  const sunkMine = res ? res.ships.filter((x) => x.sunk).length : 0;
+  const logEl = (cls: string, n: number) => (
+    <div className={`ahz-panel ahz-bt-log ${cls}`}>
+      {s.log.slice(0, n).map((l, i) => <div key={i} className={i === 0 ? 'new' : ''}>{l}</div>)}
+    </div>
+  );
 
   return (
     <div className="ahz-battle">
@@ -290,53 +380,83 @@ export default function BattleScreen(p: Props) {
         <Suspense fallback={null}>
           <Lighting env={env} follow={follow} />
           <Ocean env={env} follow={follow} />
-          <BattleShip ship={() => s.p} sim={sim} env={env} isPlayer shipType={player.shipType} />
-          <BattleShip ship={() => s.e} sim={sim} env={env} isPlayer={false} shipType="frigate" />
+          {s.ships.map((sh) => (
+            <BattleShip
+              key={sh.id}
+              ship={sh}
+              sim={sim}
+              env={env}
+              focused={() => s.focus === sh.id}
+              onPick={sh.side === 'enemy' ? () => pick(sh.id) : undefined}
+            />
+          ))}
           <FxLayer sim={sim} env={env} />
           <Rain env={env} />
           <Driver sim={sim} env={env} speed={done ? 0.6 : speed} weather={p.weather} onTick={() => setTick((t) => (t + 1) % 1e6)} />
           <CamFollow sim={sim} follow={follow} />
+          <HudOffset head={headEl} ctrl={ctrlEl} />
         </Suspense>
-        <OrbitControls makeDefault enablePan={false} minDistance={18} maxDistance={160} maxPolarAngle={1.35} minPolarAngle={0.2} enableDamping dampingFactor={0.12} />
+        <OrbitControls makeDefault enablePan={false} minDistance={18} maxDistance={190} maxPolarAngle={1.35} minPolarAngle={0.2} enableDamping dampingFactor={0.12} />
       </Canvas>
 
-      {/* 上方：雙方狀態 */}
-      <div className="ahz-bt-top">
-        <div className="ahz-panel ahz-bt-side me">
-          <div className="nm"><i className="dot me" />我方 · {ship.name}</div>
-          <div className="ahz-bar hp"><i style={{ width: `${(pc.hp / pc.maxHp) * 100}%` }} /></div>
-          <div className="nums"><span>🛡 {pc.hp}/{pc.maxHp}</span><span>👥 {pc.crew}</span><span>💣 {pc.cannons} 門</span></div>
+      {/* 上方：雙方艦隊 */}
+      <div className="ahz-bt-head" ref={headEl}>
+        <div className="ahz-bt-top">
+          <div className="ahz-panel ahz-bt-side me">
+            <div className="nm"><i className="dot me" />我方艦隊 · {s.mine.filter((x) => x.state === 'ok').length}/{s.mine.length} 艘</div>
+            <div className="ahz-bt-ships">
+              {s.mine.map((sh, i) => (
+                <div key={sh.id} className={`r ${sh.state !== 'ok' ? 'out' : ''}`} title={sh.captain ? `指揮：${sh.captain}` : '水手長代理'}>
+                  <span className="n">{i === 0 ? '🚩' : ''}{sh.name}</span>
+                  <i className="b"><i style={{ width: `${(sh.hp / sh.maxHp) * 100}%` }} /></i>
+                  <span className="c">{stateTag(sh) || `👥${sh.crew}`}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="ahz-bt-vs">VS</div>
+          <div className="ahz-panel ahz-bt-side foe">
+            <div className="nm">{combat.fleetName}<i className="dot foe" /></div>
+            <div className="ahz-bt-ships">
+              {s.foes.map((sh) => (
+                <button
+                  key={sh.id}
+                  className={`r ${sh.state !== 'ok' ? 'out' : ''} ${s.focus === sh.id ? 'focus' : ''}`}
+                  onClick={() => pick(sh.id)}
+                  disabled={sh.state !== 'ok'}
+                  aria-label={`集火 ${sh.name}`}
+                >
+                  <span className="c">{stateTag(sh) || `👥${sh.crew}`}</span>
+                  <i className="b"><i style={{ width: `${(sh.hp / sh.maxHp) * 100}%` }} /></i>
+                  <span className="n">{s.focus === sh.id ? '🎯' : ''}{sh.name}</span>
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
-        <div className="ahz-bt-vs">VS</div>
-        <div className="ahz-panel ahz-bt-side foe">
-          <div className="nm">{combat.enemyName}<i className="dot foe" /></div>
-          <div className="ahz-bar foe"><i style={{ width: `${(ec.hp / ec.maxHp) * 100}%` }} /></div>
-          <div className="nums"><span>🛡 {ec.hp}/{ec.maxHp}</span><span>👥 {ec.crew}</span><span>💣 {ec.cannons} 門</span></div>
+        <div className="ahz-panel ahz-bt-wind">
+          <span className="arrow" style={{ transform: `rotate(${windDeg}deg)` }}>⬆</span>
+          <span>北風（往南吹）</span>
+          {s.dist > 0 && <span className="ahz-dim">最近 {Math.round(s.dist)} 碼</span>}
+          {s.foes.length > 1 && <span className="ahz-dim">{s.focus !== null ? '🎯 集火中（再點一次取消）' : '點敵船＝集火'}</span>}
+          {s.mine.some((x) => x.gauge > 0) && <span className="gauge">🎯 上風加成 {Math.ceil(Math.max(...s.mine.map((x) => x.gauge)))}s</span>}
         </div>
-      </div>
-      <div className="ahz-panel ahz-bt-wind">
-        <span className="arrow" style={{ transform: `rotate(${windDeg}deg)` }}>⬆</span>
-        <span>風向：北風（往南吹）</span>
-        <span className="ahz-dim">距離 {Math.round(s.dist)} 碼</span>
-        {pc.gauge > 0 && <span className="gauge">🎯 上風加成 {Math.ceil(pc.gauge)}s</span>}
+        {logEl('in-head', 2)}
       </div>
       <button className="ahz-icon ahz-bt-mute" onClick={p.onToggleMute} aria-label="靜音切換">{p.isMuted ? '🔇' : '🔊'}</button>
 
       {s.phase === 'intro' && <div className="ahz-bt-banner">⚔ 海戰開始</div>}
-      {s.phase === 'boarding' && <div className="ahz-bt-banner small">🪝 接舷肉搏中…</div>}
-      {paused && fighting && <div className="ahz-bt-paused">⏸ 暫停中——可以慢慢選指令，再按 1x 繼續</div>}
+      {s.boarding && fighting && <div className="ahz-bt-banner small">🪝 接舷肉搏中…</div>}
+      {paused && fighting && <div className="ahz-bt-paused">⏸ 暫停中——可以慢慢選指令、點敵船集火，再按 1x 繼續</div>}
 
-      {/* 戰鬥紀錄 */}
-      <div className="ahz-panel ahz-bt-log">
-        {s.log.slice(0, 4).map((l, i) => <div key={i} className={i === 0 ? 'new' : ''}>{l}</div>)}
-      </div>
+      {logEl('side', 4)}
 
       {/* 下方：指令與時間 */}
       {!done && (
-        <div className="ahz-bt-controls">
-          <div className="ahz-panel ahz-bt-orders" role="group" aria-label="海戰指令">
+        <div className="ahz-bt-controls" ref={ctrlEl}>
+          <div className="ahz-panel ahz-bt-orders" role="group" aria-label="艦隊指令">
             {ORDERS.map((o) => (
-              <button key={o.o} className={pc.order === o.o ? 'on' : ''} onClick={() => { s.setOrder(o.o); setTick((t) => t + 1); }} disabled={!fighting} title={o.tip}>
+              <button key={o.o} className={s.order === o.o ? 'on' : ''} onClick={() => { s.setOrder(o.o); setTick((t) => t + 1); }} disabled={!fighting} title={o.tip}>
                 <span className="ic">{o.icon}</span>
                 <span className="lb">{o.label}<kbd>{o.key}</kbd></span>
                 <span className="tp">{o.tip}</span>
@@ -344,9 +464,9 @@ export default function BattleScreen(p: Props) {
             ))}
           </div>
           <div className="ahz-panel ahz-bt-time">
-            <div className="reload" title="下一輪齊射">
+            <div className="reload" title="旗艦下一輪齊射">
               <i style={{ width: `${reloadPct * 100}%` }} />
-              <span>{pc.order === 'board' || pc.order === 'retreat' ? '砲門關閉' : reloadPct >= 1 ? '可開砲' : '裝填中'}</span>
+              <span>{s.order === 'board' || s.order === 'retreat' ? '砲門關閉' : reloadPct >= 1 ? '旗艦可開砲' : '旗艦裝填中'}</span>
             </div>
             <div className="ahz-seg">
               {SPEEDS.map((v) => (
@@ -363,16 +483,21 @@ export default function BattleScreen(p: Props) {
           <div className={`card k-${res.kind}`}>
             <div className="ahz-kicker">BATTLE RESULT · 海戰結果</div>
             <div className="ttl">
-              {res.kind === 'victory' ? '🎉 擊沉敵艦！' : res.kind === 'capture' ? '🏴 奪下海盜船！' : res.kind === 'escape' ? '💨 成功脫離' : res.kind === 'enemy_fled' ? '🏳 海盜逃走了' : '☠️ 旗艦沉沒'}
+              {res.kind === 'victory' ? '🎉 擊敗海盜！' : res.kind === 'capture' ? '🏴 跳幫奪船！' : res.kind === 'escape' ? '💨 成功脫離' : res.kind === 'enemy_fled' ? '🏳 海盜逃走了' : '☠️ 艦隊全滅'}
             </div>
-            {(res.kind === 'victory' || res.kind === 'capture') && (
+            {(res.sunk.length > 0 || res.captured.length > 0) && res.kind !== 'escape' && (
               <div className="loot">
-                <span>💰 +{(res.kind === 'victory' ? loot.current.gold : Math.floor(loot.current.gold * 1.4)).toLocaleString()} G</span>
-                <span>⭐ 聲望 +{res.kind === 'victory' ? 180 : 240}</span>
+                {res.sunk.length > 0 && <span>💥 擊沉 {res.sunk.length} 艘</span>}
+                {res.captured.length > 0 && <span>🏴 奪下 {res.captured.length} 艘</span>}
+                <span>💰 +{reward.gold.toLocaleString()} G</span>
+                <span>⭐ 聲望 +{reward.fame}</span>
                 <span>💣 彈藥 +10</span>
               </div>
             )}
-            <div className="ahz-dim sub">船體 {pc.hp}/{pc.maxHp} · 船員 {pc.crew} 人</div>
+            <div className="ahz-dim sub">
+              {s.mine.map((sh) => `${sh.name} ${sh.state === 'sinking' || sh.state === 'sunk' ? '沉沒' : `${sh.hp}/${sh.maxHp}`}`).join(' · ')}
+              <br />水手合計 {res.playerCrew} 人{sunkMine ? ` · ☠️ 損失 ${sunkMine} 艘` : ''}
+            </div>
             <button className="go" onClick={finish} autoFocus>{res.kind === 'defeat' ? '……' : '⛵ 繼續航行'}</button>
           </div>
         </div>

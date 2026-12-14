@@ -1,6 +1,7 @@
 import React from 'react';
-import { PlayerState, ShipType } from '../types/game';
-import { SHIPS, OFFICERS, DISCOVERIES } from '../data/gameData';
+import { PlayerState } from '../types/game';
+import { OFFICERS, DISCOVERIES } from '../data/gameData';
+import { fleetStats, shipDef, shipMaxHp, shipCannons, shipCargo, officerById } from '../fleet/fleet';
 import { 
   X, 
   User, 
@@ -28,7 +29,7 @@ export const CaptainModal: React.FC<CaptainModalProps> = ({
   onSaveGame,
   onResetGame
 }) => {
-  const currentShip: ShipType = SHIPS[player.shipType] || SHIPS.caravel;
+  const st = fleetStats(player);
   const hiredOfficersList = OFFICERS.filter((o) => player.hiredOfficers.includes(o.id));
   const unlockedDiscoveriesList = DISCOVERIES.filter((d) => player.unlockedDiscoveries.includes(d.id));
 
@@ -87,40 +88,32 @@ export const CaptainModal: React.FC<CaptainModalProps> = ({
             </div>
           </div>
 
-          {/* Current Flagship Info */}
+          {/* 艦隊 */}
           <div className="p-4 rounded-lg bg-[#182637] border border-[#3b4e63] space-y-2">
-            <div className="flex items-center justify-between">
-              <h4 className="font-bold text-amber-200 text-sm flex items-center gap-1.5">
-                <Ship className="w-4 h-4 text-cyan-400" />
-                <span>現役旗艦：{currentShip.name} ({currentShip.className})</span>
-              </h4>
+            <h4 className="font-bold text-amber-200 text-sm flex items-center gap-1.5">
+              <Ship className="w-4 h-4 text-cyan-400" />
+              <span>艦隊 {player.fleet.length} 艘 · 航速 {st.speed} 節 · 水手 {player.crew}/{st.maxCrew} 人</span>
+            </h4>
+            <div className="space-y-1.5">
+              {player.fleet.map((sh, i) => (
+                <div key={sh.uid} className="flex flex-wrap items-center gap-x-3 gap-y-0.5 p-2 rounded bg-black/30 border border-slate-700 text-xs font-mono">
+                  <strong className="text-amber-100">{i === 0 ? '🚩 ' : ''}{sh.name}</strong>
+                  <span className="text-slate-400">{shipDef(sh).name}</span>
+                  <span className="text-emerald-400">🛡 {sh.hp}/{shipMaxHp(sh)}</span>
+                  <span className="text-amber-400">💣 {shipCannons(sh)}</span>
+                  <span className="text-cyan-300">📦 {shipCargo(sh)}</span>
+                  <span className="text-slate-300">{i === 0 ? '提督指揮' : sh.captain ? `船長：${officerById(sh.captain)?.name.replace(/ \(.*\)/, '') ?? ''}` : '水手長代理'}</span>
+                </div>
+              ))}
             </div>
-
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs font-mono pt-1">
-              <div className="p-2 rounded bg-black/30 border border-slate-700">
-                <span className="text-slate-400 block text-[10px]">耐久值</span>
-                <strong className="text-emerald-400">{player.shipHp} / {currentShip.maxHp}</strong>
-              </div>
-              <div className="p-2 rounded bg-black/30 border border-slate-700">
-                <span className="text-slate-400 block text-[10px]">載貨量</span>
-                <strong className="text-cyan-300">{currentShip.cargo} 艙</strong>
-              </div>
-              <div className="p-2 rounded bg-black/30 border border-slate-700">
-                <span className="text-slate-400 block text-[10px]">火砲威力</span>
-                <strong className="text-amber-400">{currentShip.cannons} 門</strong>
-              </div>
-              <div className="p-2 rounded bg-black/30 border border-slate-700">
-                <span className="text-slate-400 block text-[10px]">水手人數</span>
-                <strong className="text-slate-200">{player.crew} 人</strong>
-              </div>
-            </div>
+            <p className="text-[11px] text-slate-400">到造船廠的「艦隊編成」可以換旗艦、派船長、買賣船隻。</p>
           </div>
 
           {/* Hired Officers */}
           <div className="space-y-2">
             <h4 className="font-bold text-amber-200 text-sm flex items-center gap-1.5">
               <User className="w-4 h-4 text-amber-400" />
-              <span>服役夥伴航海士 ({hiredOfficersList.length}/4)</span>
+              <span>服役夥伴航海士 ({hiredOfficersList.length}/{OFFICERS.length})</span>
             </h4>
 
             {hiredOfficersList.length === 0 ? (
@@ -136,6 +129,7 @@ export const CaptainModal: React.FC<CaptainModalProps> = ({
                       <span className="text-[10px] text-cyan-300 font-mono">{off.roleName}</span>
                     </div>
                     <p className="text-[11px] text-slate-300 mt-1">{off.bonusDesc}</p>
+                    <p className="text-[11px] text-cyan-200 mt-0.5">⚓ 當船長：{off.captainDesc}</p>
                   </div>
                 ))}
               </div>
