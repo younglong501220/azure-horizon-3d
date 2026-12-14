@@ -26,7 +26,7 @@ export const SAIL_STRIPE: Record<string, string> = {
   galleon: '#7a4a9e',
   frigate: '#1f3f74',
   ship_of_the_line: '#b8912e',
-  pirate: '#8b1e1f',
+  pirate: '#1d1d22',
 };
 
 const texCache: Record<string, THREE.Texture> = {};
@@ -73,11 +73,12 @@ export function ShipModel({ shipType, stripe }: { shipType: string; stripe?: str
 
 const WAKE_N = 90;
 
-export function PlayerShip({ sim, env, shipType, follow }: {
+export function PlayerShip({ sim, env, shipType, follow, fx: shipFx }: {
   sim: React.MutableRefObject<VoyageSim>;
   env: React.MutableRefObject<EnvState>;
   shipType: string;
   follow: React.MutableRefObject<THREE.Vector3>;
+  fx?: React.MutableRefObject<{ roll: number; shake: number }>;
 }) {
   const g = useRef<THREE.Group>(null);
   const wake = useMemo(() => {
@@ -114,7 +115,8 @@ export function PlayerShip({ sim, env, shipType, follow }: {
       g.current.rotation.set(0, 0, 0);
       g.current.rotateY(-s.heading);
       g.current.rotateX(Math.atan2(hf - h, 2.5) * 0.9);
-      g.current.rotateZ(Math.atan2(hs - h, 1.2) * 0.6 + s.rudder * -0.05);
+      g.current.rotateZ(Math.atan2(hs - h, 1.2) * 0.6 + s.rudder * -0.05 + (shipFx?.current.roll ?? 0));
+      if (shipFx && shipFx.current.shake > 0) g.current.position.x += (Math.random() - 0.5) * 0.35 * shipFx.current.shake;
     }
     // 船尾浪花
     const spd = s.speed;

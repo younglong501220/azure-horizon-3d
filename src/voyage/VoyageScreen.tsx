@@ -14,6 +14,7 @@ import { Ocean } from './scene/Ocean';
 import { Land } from './scene/Land';
 import { PlayerShip } from './scene/Ship';
 import { PortBeacons, RouteLine, Rain, Lighting } from './scene/WorldProps';
+import { SeaEventFX, SeaEventKind, ShipFx, EVENT_INFO } from './scene/SeaEvents';
 import { SeaChart } from '../components/SeaChart';
 import './voyage.css';
 
@@ -29,9 +30,15 @@ export interface DayReport {
   sail: number;
 }
 
+export interface SeaEventState { id: number; kind: SeaEventKind; text: string; impacted: boolean }
+
 interface Props {
   player: PlayerState;
   paused: boolean;
+  hidden?: boolean;
+  seaEvent: SeaEventState | null;
+  onEventImpact: (kind: SeaEventKind) => void;
+  onEventEnd: (kind: SeaEventKind) => void;
   eventMessage: string | null;
   logs: LogMessage[];
   onDays: (r: DayReport) => void;
@@ -81,6 +88,11 @@ function SimDriver({ sim, env, timeScale, paused, weather, onDays, onArrive, onT
     tick.current += dt;
     if (tick.current > 0.2) { tick.current = 0; onTick(); }
   });
+  return null;
+}
+
+function FlashDriver({ fx, el }: { fx: React.MutableRefObject<ShipFx>; el: React.RefObject<HTMLDivElement | null> }) {
+  useFrame(() => { if (el.current) el.current.style.opacity = String(fx.current.flash * 0.5); });
   return null;
 }
 
@@ -135,6 +147,12 @@ export default function VoyageScreen(p: Props) {
   s.hasNavigator = player.hiredOfficers.includes('maria');
   const env = useRef(makeEnv());
   const follow = useRef(new THREE.Vector3(s.x, 0, s.z));
+  const fx = useRef<ShipFx>({ roll: 0, shake: 0, flash: 0 });
+  const skipEv = useRef(false);
+  const flashEl = useRef<HTMLDivElement>(null);
+  const evRef = useRef(p.seaEvent); evRef.current = p.seaEvent;
+  const onImpactRef = useRef(p.onEventImpact); onImpactRef.current = p.onEventImpact;
+  const onEvEndRef = useRef(p.onEventEnd); onEvEndRef.current = p.onEventEnd;
   const initial = useMemo(() => ({ x: s.x, z: s.z, heading: s.heading }), [s]);
 
   const report = useCallback((days: number): DayReport => ({ days, x: s.x, z: s.z, heading: s.heading, mode: s.mode, sail: s.sail }), [s]);
@@ -196,7 +214,8 @@ export default function VoyageScreen(p: Props) {
     }
   }, [s]);
 
-  const weather = (info.weather as Weather) ?? 'favorable_wind';
+  const baseWeather = (info.weather as Weather) ?? 'favorable_wind';
+  const weather: Weather = p.seaEvent?.kind === 'storm' ? 'storm' : baseWeather;
   const near = s.nearestPort();
   const nearPrompt = near && near.dist < PORT_PROMPT_RADIUS && !s.arrived && !(near.id === info.origin && !s.leftOrigin) ? near : null;
   const eta = Math.ceil(s.etaDays());
@@ -209,8 +228,9 @@ export default function VoyageScreen(p: Props) {
   const releaseRudder = () => { s.rudder = 0; };
 
   return (
-    <div className="ahz-voyage">
+    <div className="ahz-voyage" style={p.hidden ? { visibility: 'hidden' } : undefined}>
       <Canvas
+        frameloop={p.hidden ? 'never' : 'always'}
         className="ahz-canvas"
         camera={{ fov: 50, near: 0.5, far: 2200, position: [0, 30, 50] }}
         dpr={[1, 1.75]}
@@ -222,13 +242,26 @@ export default function VoyageScreen(p: Props) {
           <Land />
           <PortBeacons destination={s.destination} onPick={pickDestination} />
           <RouteLine sim={sim} version={routeVer} />
-          <PlayerShip sim={sim} env={env} shipType={player.shipType} follow={follow} />
+          <PlayerShip sim={sim} env={env} shipType={player.shipType} follow={follow} fx={fx} />
+          {p.seaEvent && (
+            <SeaEventFX
+              key={p.seaEvent.id}
+              ev={p.seaEvent}
+              sim={sim}
+              env={env}
+              fx={fx}
+              skip={skipEv}
+              onImpact={() => { const e = evRef.current; if (e) onImpactRef.current(e.kind); }}
+              onEnd={() => { const e = evRef.current; if (e) onEvEndRef.current(e.kind); }}
+            />
+          )}
+          <FlashDriver fx={fx} el={flashEl} />
           <Rain env={env} />
           <SimDriver
             sim={sim}
             env={env}
             timeScale={timeScale}
-            paused={p.paused || chartOpen}
+            paused={p.paused || chartOpen || !!p.seaEvent}
             weather={weather}
             onDays={(n) => onDaysRef.current(report(n))}
             onArrive={() => onArriveRef.current(s.destination, report(0))}
@@ -285,7 +318,20 @@ export default function VoyageScreen(p: Props) {
       </button>
 
       {/* 事件訊息 */}
-      {p.eventMessage && <div className="ahz-toast">{p.eventMessage}</div>}
+      {p.eventMessage && !p.seaEvent && <div className="ahz-toast">{p.eventMessage}</div>}
+      <div ref={flashEl} className="ahz-flash" style={{ opacity: 0 }} />
+      {p.seaEvent && (
+        <>
+          <div className="ahz-letterbox top" />
+          <div className="ahz-letterbox bottom" />
+          <div className={`ahz-eventcard k-${p.seaEvent.kind}`}>
+            <div className="ahz-kicker">SEA EVENT · 海上事件</div>
+            <div className="ttl">{EVENT_INFO[p.seaEvent.kind].title}</div>
+            {p.seaEvent.impacted && <div className="txt">{p.seaEvent.text}</div>}
+          </div>
+          <button className="ahz-skip" onClick={() => { skipEv.current = true; }}>略過 ⏭</button>
+        </>
+      )}
       {s.grounded > 0 && <div className="ahz-toast warn">⚠ 前方是陸地！請轉舵</div>}
 
       {/* 靠近港口 */}

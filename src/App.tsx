@@ -13,14 +13,15 @@ import { sound } from './utils/audio';
 // Components
 import { SeaChart } from './components/SeaChart';
 import { portRoute } from './world/navigation';
-import type { DayReport } from './voyage/VoyageScreen';
+import type { DayReport, SeaEventState } from './voyage/VoyageScreen';
+import type { SeaEventKind } from './voyage/scene/SeaEvents';
 import type { PortView } from './port/PortScreen';
+import type { BattleEnd } from './battle/BattleScreen';
 import { MarketView } from './components/MarketView';
 import { TavernView } from './components/TavernView';
 import { ShipyardView } from './components/ShipyardView';
 import { GuildView } from './components/GuildView';
 import { HarborView } from './components/HarborView';
-import { CombatView } from './components/CombatView';
 import { CaptainModal } from './components/CaptainModal';
 
 
@@ -30,6 +31,7 @@ const SAVE_KEY = 'azure-horizon-3d-save-v1:player';
 const loadVoyage = () => import('./voyage/VoyageScreen');
 const VoyageScreen = lazy(loadVoyage);
 const loadPort = () => import('./port/PortScreen');
+const BattleScreen = lazy(() => import('./battle/BattleScreen'));
 const PortScreen = lazy(loadPort);
 
 const WIND_DIRS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'] as const;
@@ -89,6 +91,7 @@ export default function App() {
   const [ambientWaves, setAmbientWaves] = useState(false);
   const [gameOverReason, setGameOverReason] = useState<string | null>(null);
   const [eventMessage, setEventMessage] = useState<string | null>(null);
+  const [seaEvent, setSeaEvent] = useState<SeaEventState | null>(null);
   const eventTimer = useRef<number | undefined>(undefined);
   const playerRef = useRef(player);
   playerRef.current = player;
@@ -107,6 +110,13 @@ export default function App() {
       // 儲存空間不足或無痕模式
     }
   }, [player]);
+
+  // 測試用：直接觸發海上事件（正式版不含）
+  useEffect(() => {
+    if (import.meta.env.VITE_TEST === '1') {
+      (window as unknown as Record<string, unknown>).__seaEvent = (kind: SeaEventKind) => setSeaEvent({ id: Date.now(), kind, text: '', impacted: false });
+    }
+  }, []);
 
   // 主畫面載入後預先下載 3D 航行畫面
   useEffect(() => {
@@ -439,28 +449,6 @@ export default function App() {
     addLog(`⛵ 旗艦拔錨啟航！全艦向目標港口【${PORTS[destinationPortId].name}】全速航行！預計航程 ${totalDays} 天。`, 'gold');
   };
 
-  // Random Sea Events
-  const handleTriggerSeaEvent = (event: 'storm' | 'dolphins' | 'flotsam') => {
-    setPlayer((prev) => {
-      if (event === 'storm') {
-        const hasMaria = prev.hiredOfficers.includes('maria');
-        const dmg = hasMaria ? 12 : Math.floor(Math.random() * 20) + 15;
-        const remainingHp = Math.max(1, prev.shipHp - dmg);
-        addLog(`⛈️ 巨浪猛烈拍擊船身！旗艦受到 ${dmg} 點風浪損害！`, 'danger');
-        return { ...prev, shipHp: remainingHp };
-      } else if (event === 'dolphins') {
-        addLog('🐬 蔚藍海豚伴隨船首跳躍，水手群情振奮！士氣 +10%！', 'success');
-        return { ...prev, crewMorale: Math.min(100, prev.crewMorale + 10) };
-      } else if (event === 'flotsam') {
-        const foundGold = 350 + Math.floor(Math.random() * 450);
-        addLog(`📦 撈起遠洋沈船漂流箱！拾獲貴重金幣 ${foundGold} G！`, 'gold');
-        return { ...prev, gold: prev.gold + foundGold };
-      }
-      return prev;
-    });
-  };
-
-  // Trigger Pirate Combat
   const handleTriggerCombat = () => {
     const enemyTypes = [
       { name: '巴巴里海盜巡防艦', cannons: 14, maxHp: 160, crew: 45 },
@@ -489,127 +477,28 @@ export default function App() {
   };
 
   // Combat Turn Resolution
-  const handlePlayerCombatAction = (action: 'fire' | 'board' | 'maneuver' | 'flee') => {
-    if (!combatState) return;
-
-    const ship = SHIPS[player.shipType];
-    const cannons = ship.cannons + player.shipRefit.cannonRefit;
-    const hasVasco = player.hiredOfficers.includes('vasco');
-    const hasPedro = player.hiredOfficers.includes('pedro');
-
-    let currentEnemyHp = combatState.enemyHp;
-    let currentEnemyCrew = combatState.enemyCrew;
-    let nextPlayerHp = player.shipHp;
-    let nextPlayerCrew = player.crew;
-    let combatEnded = false;
-    let victory = false;
-
-    const newLogs = [...combatState.logs];
-
-    if (action === 'fire') {
-      const baseDmg = cannons * (Math.floor(Math.random() * 8) + 6);
-      const dmg = hasVasco ? Math.floor(baseDmg * 1.35) : baseDmg;
-      currentEnemyHp = Math.max(0, currentEnemyHp - dmg);
-      newLogs.unshift(`💥 我方側舷火砲齊射！砲彈呼嘯命中敵艦，造成 ${dmg} 點致命破壞！`);
-    } else if (action === 'board') {
-      const crewLost = Math.floor(Math.random() * 3) + 1;
-      const enemyLostBase = Math.floor(player.crew * 0.7) + 6;
-      const enemyLost = hasPedro ? Math.floor(enemyLostBase * 1.25) : enemyLostBase;
-
-      nextPlayerCrew = Math.max(1, nextPlayerCrew - crewLost);
-      currentEnemyCrew = Math.max(0, currentEnemyCrew - enemyLost);
-      currentEnemyHp = Math.max(0, currentEnemyHp - (enemyLost * 2));
-      newLogs.unshift(`⚔️ 水手們擲出飛鉤接舷跳幫肉搏！斬殺敵水手 ${enemyLost} 人，我方損失 ${crewLost} 人。`);
-    } else if (action === 'maneuver') {
-      newLogs.unshift(`🎯 搶佔上風處航線，主帆微調迎風轉向，下一輪轟擊爆擊率上升！`);
-    } else if (action === 'flee') {
-      if (Math.random() < 0.65) {
-        newLogs.unshift(`💨 升起滿帆藉由側順風成功甩開海盜船追擊！脫離交戰！`);
-        sound.playSail();
-        setCombatState(null);
-        addLog('成功藉助順風甩開了海盜船的追擊，繼續航行！', 'success');
-        return;
-      } else {
-        newLogs.unshift(`💨 敵艦轉向攔截，脫離失敗！被敵艦咬住航向！`);
-      }
-    }
-
-    // Check enemy sunk
-    if (currentEnemyHp <= 0 || currentEnemyCrew <= 0) {
-      sound.playFanfare();
-      const lootGold = 1200 + Math.floor(Math.random() * 1800);
-      const lootFame = 180;
-      setPlayer((prev) => ({
-        ...prev,
-        gold: prev.gold + lootGold,
-        fame: prev.fame + lootFame,
-        crew: nextPlayerCrew,
-        supplies: {
-          ...prev.supplies,
-          ammo: prev.supplies.ammo + 10
-        }
-      }));
-      addLog(`🎉 大捷！敵艦【${combatState.enemyName}】被擊沉入海！搜括戰利品獲得 ${lootGold.toLocaleString()} G 及 ${lootFame} 聲望！`, 'success');
-      setCombatState(null);
-      return;
-    }
-
-    // Enemy Retaliation Attack
-    const enemyDmg = Math.floor(Math.random() * 20) + 10;
-    nextPlayerHp = Math.max(0, nextPlayerHp - enemyDmg);
-    newLogs.unshift(`💥 敵艦側舷火網還擊！我方旗艦受到 ${enemyDmg} 點船身損害！`);
-
-    if (nextPlayerHp <= 0) {
-      setGameOverReason('旗艦在激烈的海戰砲火中主桅折斷被擊沉，你的航海傳奇在此落幕...');
-      setCombatState(null);
-      return;
-    }
-
-    // Update state for next round
-    setPlayer((prev) => ({
-      ...prev,
-      shipHp: nextPlayerHp,
-      crew: nextPlayerCrew
-    }));
-
-    setCombatState({
-      ...combatState,
-      enemyHp: currentEnemyHp,
-      enemyCrew: currentEnemyCrew,
-      round: combatState.round + 1,
-      logs: newLogs
-    });
-  };
-
   // 3D 航行：每過一天（可能一次好幾天，例如 4x 快轉時）
   const handleVoyageDays = (r: DayReport) => {
     const cur = playerRef.current;
     if (!cur.sailingInfo || r.days <= 0) return;
     let weather = cur.sailingInfo.weather as WeatherKind;
     let windDir = cur.sailingInfo.windDir;
-    let pirate = false;
-    let msg: string | null = null;
-    const events: Array<'storm' | 'dolphins' | 'flotsam'> = [];
+    // 一批天數裡最多觸發一個事件（事件會播動畫，期間時間暫停）
+    let ev: SeaEventKind | null = null;
     for (let d = 0; d < r.days; d++) {
       weather = rollWeather(weather);
       if (Math.random() < 0.3) windDir = WIND_DIRS[Math.floor(Math.random() * WIND_DIRS.length)];
+      if (ev || seaEvent || combatState) continue;
       const day = cur.sailingInfo.currentDay + d + 1;
       const roll = Math.random();
-      if (!pirate && !combatState && roll < 0.08 && day > 1) {
-        pirate = true;
-        msg = '⚔️ 警報！海平線上出現揮舞骷髏旗的兇殘海盜戰艦！';
-      } else if (roll >= 0.08 && roll < 0.14) {
-        events.push('storm');
-        weather = 'storm';
-        msg = '⛈️ 遭遇海上暴風巨浪！水手們緊急收帆應變！';
-      } else if (roll >= 0.14 && roll < 0.2) {
-        events.push('dolphins');
-        msg = '🐬 躍出水面的成群海豚引導航向，全船士氣大振！';
-      } else if (roll >= 0.2 && roll < 0.25) {
-        events.push('flotsam');
-        msg = '📦 搜獲漂流遺落的遠洋木箱，補充了貴重金幣物資！';
-      }
+      if (roll < 0.07 && day > 1) ev = 'pirate';
+      else if (roll < 0.12) ev = 'storm';
+      else if (roll < 0.17) ev = 'dolphins';
+      else if (roll < 0.21) ev = 'flotsam';
+      else if (roll < 0.24) ev = 'sharks';
+      else if (roll < 0.26 && day > 2) ev = 'kraken';
     }
+    if (ev === 'storm') weather = 'storm';
 
     setPlayer((prev) => {
       if (!prev.sailingInfo) return prev;
@@ -651,14 +540,79 @@ export default function App() {
       };
     });
 
-    events.forEach((e) => handleTriggerSeaEvent(e));
-    if (msg) {
-      showEvent(msg);
-      if (pirate) sound.playCannon();
-      else if (events[events.length - 1] === 'flotsam') sound.playCoin();
-      else sound.playSail();
+    if (ev) {
+      setSeaEvent({ id: Date.now(), kind: ev, text: '', impacted: false });
+      if (ev === 'pirate') sound.playCannon();
     }
-    if (pirate) window.setTimeout(() => handleTriggerCombat(), 900);
+  };
+
+  // 事件動畫播到「命中」那一刻才結算效果
+  const handleSeaEventImpact = (kind: SeaEventKind) => {
+    const cur = playerRef.current;
+    const hasMaria = cur.hiredOfficers.includes('maria');
+    const hasPedro = cur.hiredOfficers.includes('pedro');
+    let text = '';
+    if (kind === 'storm') {
+      const dmg = hasMaria ? 12 : Math.floor(Math.random() * 20) + 15;
+      setPlayer((prev) => ({ ...prev, shipHp: Math.max(1, prev.shipHp - dmg) }));
+      text = `巨浪重重拍上甲板！船體受損 ${dmg}${hasMaria ? '（航海士瑪麗亞穩住航向，損害減輕）' : ''}`;
+      addLog(`⛈️ 巨浪猛烈拍擊船身！旗艦受到 ${dmg} 點風浪損害！`, 'danger');
+      sound.playCannon();
+    } else if (kind === 'dolphins') {
+      setPlayer((prev) => ({ ...prev, crewMorale: Math.min(100, prev.crewMorale + 10) }));
+      text = '成群海豚在船首跳躍領航，水手們歡呼！士氣 +10%';
+      addLog('🐬 蔚藍海豚伴隨船首跳躍，水手群情振奮！士氣 +10%！', 'success');
+      sound.playSail();
+    } else if (kind === 'flotsam') {
+      const g = 350 + Math.floor(Math.random() * 450);
+      setPlayer((prev) => ({ ...prev, gold: prev.gold + g }));
+      text = `撈起沉船漂流的木桶與寶箱，拾獲 ${g} G！`;
+      addLog(`📦 撈起遠洋沈船漂流箱！拾獲貴重金幣 ${g} G！`, 'gold');
+      sound.playCoin();
+    } else if (kind === 'sharks') {
+      const m = hasPedro ? 3 : 8;
+      setPlayer((prev) => ({ ...prev, crewMorale: Math.max(5, prev.crewMorale - m) }));
+      text = `鯊魚群繞著船打轉，水手們心驚膽戰，士氣 -${m}%${hasPedro ? '（佩德羅喝令穩住軍心）' : ''}`;
+      addLog(`🦈 鯊魚群包圍船隻繞行，士氣 -${m}%。`, 'danger');
+      sound.playSail();
+    } else if (kind === 'kraken') {
+      const dmg = Math.floor((Math.floor(Math.random() * 18) + 18) * (hasPedro ? 0.6 : 1));
+      const lost = hasPedro ? Math.floor(Math.random() * 2) : Math.floor(Math.random() * 3) + 1;
+      setPlayer((prev) => ({ ...prev, shipHp: Math.max(1, prev.shipHp - dmg), crew: Math.max(1, prev.crew - lost), fame: prev.fame + 60 }));
+      text = `巨大觸手捲住船身！船體受損 ${dmg}、船員落海 ${lost} 人。砲手開火擊退海怪，聲望 +60`;
+      addLog(`🐙 觸手海怪襲擊！船體 -${dmg}、船員 -${lost}，終於擊退海怪，聲望 +60。`, 'danger');
+      sound.playCannon();
+    } else if (kind === 'pirate') {
+      text = '黑旗海盜船全速逼近，砲門已經打開——準備迎戰！';
+    }
+    setSeaEvent((e) => (e ? { ...e, text, impacted: true } : e));
+  };
+
+  const handleSeaEventEnd = (kind: SeaEventKind) => {
+    setSeaEvent(null);
+    if (kind === 'pirate') handleTriggerCombat();
+  };
+
+  // 即時海戰結束：沿用 2D 版的獎勵
+  const handleBattleEnd = (r: BattleEnd) => {
+    const enemy = combatState?.enemyName ?? '海盜船';
+    setCombatState(null);
+    if (r.kind === 'defeat') {
+      setGameOverReason('旗艦在激烈的海戰砲火中主桅折斷被擊沉，你的航海傳奇在此落幕...');
+      return;
+    }
+    setPlayer((prev) => ({
+      ...prev,
+      shipHp: Math.max(1, r.playerHp),
+      crew: r.playerCrew,
+      gold: prev.gold + r.loot,
+      fame: prev.fame + r.fame,
+      supplies: r.loot > 0 ? { ...prev.supplies, ammo: prev.supplies.ammo + 10 } : prev.supplies
+    }));
+    if (r.kind === 'victory') addLog(`🎉 大捷！敵艦【${enemy}】被擊沉入海！搜括戰利品獲得 ${r.loot.toLocaleString()} G 及 ${r.fame} 聲望！`, 'success');
+    else if (r.kind === 'capture') addLog(`🏴 跳幫奪船！【${enemy}】船員投降，繳獲 ${r.loot.toLocaleString()} G 及 ${r.fame} 聲望！`, 'success');
+    else if (r.kind === 'escape') addLog('💨 成功藉助順風甩開了海盜船的追擊，繼續航行！', 'success');
+    else addLog(`🏳 【${enemy}】受創逃走，我們繼續航行。`, 'normal');
   };
 
   // 入港（自動航行抵達目的地，或手動開到任何港口旁按「入港」）
@@ -800,6 +754,10 @@ export default function App() {
           <VoyageScreen
             player={player}
             paused={!!combatState || !!gameOverReason || isCaptainModalOpen}
+            hidden={!!combatState}
+            seaEvent={seaEvent}
+            onEventImpact={handleSeaEventImpact}
+            onEventEnd={handleSeaEventEnd}
             eventMessage={eventMessage}
             logs={logs}
             onDays={handleVoyageDays}
@@ -812,13 +770,25 @@ export default function App() {
         </Suspense>
       )}
 
-      {/* 海戰（航行中跳出） */}
+      {/* 即時 3D 海戰 */}
       {combatState && player.isSailing && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center p-2 md:p-6 bg-black/55">
-          <div className="w-full max-w-5xl max-h-full overflow-auto bg-[#121c27] rounded-xl border-2 border-[#c5a059]/60 p-3 md:p-4 shadow-2xl">
-            <CombatView player={player} combat={combatState} onPlayerAction={handlePlayerCombatAction} />
-          </div>
-        </div>
+        <Suspense
+          fallback={
+            <div className="fixed inset-0 z-40 flex flex-col items-center justify-center bg-[#0b2234] text-amber-200 gap-3">
+              <div className="text-4xl animate-pulse">⚔️</div>
+              <div className="text-sm">雙方升起戰旗……</div>
+            </div>
+          }
+        >
+          <BattleScreen
+            player={player}
+            combat={combatState}
+            weather={(player.sailingInfo?.weather as 'calm' | 'favorable_wind' | 'headwind' | 'fog' | 'storm') ?? 'favorable_wind'}
+            onEnd={handleBattleEnd}
+            isMuted={isMuted}
+            onToggleMute={handleToggleMute}
+          />
+        </Suspense>
       )}
 
       {/* Captain Dossier Modal */}

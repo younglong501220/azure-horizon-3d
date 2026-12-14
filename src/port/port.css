@@ -68,14 +68,6 @@
   background: rgba(9, 22, 33, 0.8); border: 1px solid #d6b26a; font-size: 16px; white-space: nowrap; animation: ahz-pop 0.4s ease-out;
 }
 .ahz-departcard b { color: #ffe3a3; font-size: 19px; }
-.ahz-letterbox { position: absolute; left: 0; right: 0; height: 7vh; background: #000; pointer-events: none; animation: ahz-lb 0.5s ease-out; }
-.ahz-letterbox.top { top: 0; }
-.ahz-letterbox.bottom { bottom: 0; }
-@keyframes ahz-lb { from { height: 0; } }
-.ahz-skip {
-  position: absolute; right: 14px; bottom: calc(7vh + 12px); padding: 9px 18px; border-radius: 999px; font-weight: 800; font-size: 14px; cursor: pointer;
-  background: rgba(9, 22, 33, 0.85); color: #ffe3a3; border: 1px solid #d6b26a;
-}
 .ahz-fade { position: absolute; inset: 0; background: #0b2234; pointer-events: none; }
 
 @media (max-width: 640px) {

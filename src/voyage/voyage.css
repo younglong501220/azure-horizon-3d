@@ -149,3 +149,26 @@
   .ahz-toast { top: 50px; font-size: 13px; }
   .ahz-toast.warn { top: 92px; }
 }
+
+/* 動畫共用：上下黑邊、略過鈕、閃電白光、事件卡 */
+.ahz-letterbox { position: absolute; left: 0; right: 0; height: 7vh; background: #000; pointer-events: none; animation: ahz-lb 0.5s ease-out; }
+.ahz-letterbox.top { top: 0; }
+.ahz-letterbox.bottom { bottom: 0; }
+@keyframes ahz-lb { from { height: 0; } }
+.ahz-skip { z-index: 4;
+  position: absolute; right: 14px; bottom: calc(7vh + 12px); padding: 9px 18px; border-radius: 999px; font-weight: 800; font-size: 14px; cursor: pointer;
+  background: rgba(9, 22, 33, 0.85); color: #ffe3a3; border: 1px solid #d6b26a;
+}
+
+.ahz-flash { position: absolute; inset: 0; background: #eef3ff; pointer-events: none; mix-blend-mode: screen; z-index: 2; }
+.ahz-eventcard {
+  position: absolute; left: 50%; top: calc(7vh + 14px); transform: translateX(-50%); z-index: 3;
+  min-width: min(420px, 86vw); max-width: 92vw; padding: 10px 18px 12px; text-align: center; border-radius: 14px;
+  background: rgba(9, 22, 33, 0.86); border: 1px solid #d6b26a; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  animation: ahz-pop 0.35s ease-out; pointer-events: none;
+}
+.ahz-eventcard .ttl { font-size: 22px; font-weight: 900; color: #ffe3a3; margin-top: 2px; }
+.ahz-eventcard .txt { margin-top: 6px; font-size: 14px; line-height: 1.45; animation: ahz-pop 0.35s ease-out; }
+.ahz-eventcard.k-storm, .ahz-eventcard.k-kraken, .ahz-eventcard.k-pirate { border-color: #ff9a7a; }
+.ahz-eventcard.k-storm .ttl, .ahz-eventcard.k-kraken .ttl, .ahz-eventcard.k-pirate .ttl { color: #ffc2ad; }
+@media (max-width: 640px) { .ahz-eventcard .ttl { font-size: 18px; } .ahz-eventcard .txt { font-size: 12.5px; } }
