@@ -95,3 +95,12 @@
   .ahz-dockbar.is-open { display: none; }
   .ahz-port-hint { display: none; }
 }
+
+/* 手機：設施面板整頁一起捲動，不要在小框裡再捲一次 */
+@media (max-width: 640px), (max-height: 460px) {
+  .ahz-drawer-body > .h-full { height: auto; }
+  .ahz-drawer-body > .h-full > .overflow-y-auto { overflow: visible; flex: none; }
+}
+@media (max-width: 640px) {
+  .ahz-drawer.sheet { height: 84%; }
+}
