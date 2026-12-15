@@ -10,6 +10,7 @@ import { waveHeight } from './waves';
 import { ShipModel, SAIL_STRIPE } from './Ship';
 import type { EnvState } from './env';
 import type { VoyageSim } from '../voyageSim';
+import { TEST_MODE } from '../../utils/testMode';
 
 export type SeaEventKind = 'storm' | 'dolphins' | 'flotsam' | 'sharks' | 'kraken' | 'pirate';
 
@@ -70,7 +71,7 @@ export function SeaEventFX({ ev, sim, env, fx, skip, onImpact, onEnd }: Props) {
   useFrame((_, rawDt) => {
     const dt = Math.min(rawDt, 0.05);
     const w = window as unknown as Record<string, unknown>;
-    if (import.meta.env.VITE_TEST === '1' && typeof w.__evFreeze === 'number') t.current = w.__evFreeze as number;
+    if (TEST_MODE && typeof w.__evFreeze === 'number') t.current = w.__evFreeze as number;
     else t.current += dt;
     if (skip.current) { t.current = info.dur; skip.current = false; }
     const T = t.current;

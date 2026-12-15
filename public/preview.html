@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="robots" content="noindex" />
+<title>蔚藍航路 3D｜尺寸預覽（開發用）</title>
+<style>
+  body { margin: 0; background: #1b2530; color: #eee; font: 13px system-ui, sans-serif; }
+  .bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px 8px; background: #0e151c; }
+  .bar b { margin-right: 4px; }
+  button { font: inherit; padding: 4px 8px; border-radius: 6px; border: 1px solid #556; background: #253545; color: #eee; cursor: pointer; }
+  button.on { background: #d6a64e; color: #222; }
+  #stage { padding: 8px; }
+  #wrap { position: relative; transform-origin: 0 0; box-shadow: 0 0 0 2px #d6a64e; }
+  iframe { border: 0; display: block; background: #000; }
+  #info { white-space: pre-wrap; font: 12px ui-monospace, monospace; padding: 6px 8px; background: #0e151c; margin: 0; }
+</style>
+</head>
+<body>
+<div class="bar">
+  <b>尺寸</b>
+  <button data-size="1280x800">電腦 1280×800</button>
+  <button data-size="390x664">手機直 390×664</button>
+  <button data-size="844x390">手機橫 844×390</button>
+  <button data-size="820x1180">平板 820×1180</button>
+  <b>存檔</b>
+  <button data-save="keep">保留</button>
+  <button data-save="none">清空（新玩家）</button>
+  <button data-save="old">舊版單船存檔</button>
+  <b>動作</b>
+  <button id="combat">觸發海戰</button>
+  <button id="storm">觸發暴風</button>
+  <button id="reload">重新載入</button>
+</div>
+<pre id="info">載入中…</pre>
+<div id="stage"><div id="wrap"><iframe id="f" title="遊戲預覽"></iframe></div></div>
+<script>
+(function () {
+  var KEY = 'azure-horizon-3d-save-v1:player';
+  var q = new URLSearchParams(location.search);
+  var size = (q.get('size') || '1280x800').split('x').map(Number);
+  var save = q.get('save') || 'keep';
+  var f = document.getElementById('f');
+  var wrap = document.getElementById('wrap');
+  var info = document.getElementById('info');
+
+  function go(changes) {
+    var n = new URLSearchParams(location.search);
+    Object.keys(changes).forEach(function (k) { n.set(k, changes[k]); });
+    location.search = n.toString();
+  }
+  document.querySelectorAll('[data-size]').forEach(function (b) {
+    if (b.dataset.size === size.join('x')) b.classList.add('on');
+    b.onclick = function () { go({ size: b.dataset.size, save: 'keep' }); };
+  });
+  document.querySelectorAll('[data-save]').forEach(function (b) {
+    b.onclick = function () { go({ save: b.dataset.save }); };
+  });
+  document.getElementById('reload').onclick = function () { go({ save: 'keep' }); };
+
+  // 存檔情境
+  try {
+    if (save === 'none') { localStorage.removeItem(KEY); localStorage.removeItem('azure-horizon-3d-save-v1:guideSeen'); }
+    if (save === 'old') localStorage.setItem(KEY, JSON.stringify({ gold: 23456, shipType: 'carrack', shipHp: 120, currentPort: 'london', crew: 40 }));
+  } catch (e) { /* ignore */ }
+
+  // 依視窗縮放
+  function fit() {
+    var w = size[0], h = size[1];
+    f.width = w; f.height = h;
+    var avail = Math.max(200, window.innerHeight - 110), availW = window.innerWidth - 20;
+    var s = Math.min(1, avail / h, availW / w);
+    wrap.style.width = w + 'px'; wrap.style.height = h + 'px';
+    wrap.style.transform = 'scale(' + s + ')';
+    document.getElementById('stage').style.height = (h * s + 16) + 'px';
+  }
+  fit();
+  window.addEventListener('resize', fit);
+
+  // 載入遊戲首頁，加上測試開關（只在這個預覽框裡有效）
+  var base = new URL('./', location.href).href;
+  fetch('./index.html', { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (html) {
+    var inject = '<base href="' + base + '"><script>window.__AHZ_TEST__=true;window.__AHZ_ERR=[];' +
+      'addEventListener("error",function(e){__AHZ_ERR.push(String(e.message||e.type))});' +
+      'addEventListener("unhandledrejection",function(e){__AHZ_ERR.push("promise: "+String(e.reason))});<\/script>';
+    f.srcdoc = html.replace('<head>', '<head>' + inject);
+  });
+
+  document.getElementById('combat').onclick = function () { var w = f.contentWindow; if (w && w.__combat) w.__combat(); };
+  document.getElementById('storm').onclick = function () { var w = f.contentWindow; if (w && w.__seaEvent) w.__seaEvent('storm'); };
+
+  // 狀態列：給測試看（音樂、存檔、版面是否橫向溢出、錯誤）
+  setInterval(function () {
+    var w = f.contentWindow, d = f.contentDocument, out = [];
+    out.push('尺寸 ' + size.join('×') + '　存檔情境 ' + save);
+    try {
+      var ms = w.__music && w.__music.getState();
+      if (ms) out.push('音樂：場景 ' + ms.scene + '｜想播 ' + w.__music.wanted() + '｜正在播 ' + (ms.playing || '無') + '｜模式 ' + ms.mode + '｜音量 ' + ms.volume + '｜靜音 ' + ms.muted + '｜已解鎖 ' + ms.unlocked);
+      if (w.__music && w.__music.debug) out.push('播放器：' + JSON.stringify(w.__music.debug()));
+      var p = w.__player && w.__player();
+      if (p) out.push('存檔：金幣 ' + p.gold + '｜艦隊 ' + (p.fleet ? p.fleet.length + ' 艘（旗艦 ' + p.fleet[0].type + '，船體 ' + p.fleet[0].hp + '）' : '無') + '｜港口 ' + p.currentPort);
+      var se = d.scrollingElement;
+      if (se) out.push('版面：可捲寬 ' + se.scrollWidth + '／' + d.documentElement.clientWidth + '，可捲高 ' + se.scrollHeight + '／' + d.documentElement.clientHeight);
+      var c = d.querySelectorAll('canvas').length;
+      out.push('canvas 數 ' + c + '　彈窗旗標 ' + (d.body && d.body.dataset.ahzModal ? '開' : '關'));
+      if (w.__battle) out.push('海戰：階段 ' + w.__battle.phase + '｜時間 ' + (w.__battle.t != null ? w.__battle.t.toFixed(1) : '?'));
+      out.push('錯誤：' + ((w.__AHZ_ERR && w.__AHZ_ERR.length) ? w.__AHZ_ERR.join(' / ') : '無'));
+    } catch (e) { out.push('讀取中…'); }
+    info.textContent = out.join('\n');
+  }, 700);
+})();
+</script>
+</body>
+</html>

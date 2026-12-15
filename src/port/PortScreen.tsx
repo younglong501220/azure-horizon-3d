@@ -17,8 +17,11 @@ import { styleFor } from './styles';
 import { Ground, Facility, Backdrop, FacilityKind, FACILITIES, PIER, SHIP_DOCK, GROUND_Y } from './scene/Town';
 import { CrewMember, CrewSignal } from './scene/Crew';
 import { DockProps, MooredShips, Gulls } from './scene/HarborProps';
+import { SystemBar } from '../ui/SystemBar';
+import { useCanvasQuality } from '../ui/canvasQuality';
 import '../voyage/voyage.css';
 import './port.css';
+import { TEST_MODE } from '../utils/testMode';
 
 export type PortView = 'none' | FacilityKind | 'map';
 
@@ -40,8 +43,8 @@ interface Props {
   logs: LogMessage[];
   isMuted: boolean;
   onToggleMute: () => void;
-  ambient: boolean;
-  onToggleAmbient: () => void;
+  onOpenGuide: () => void;
+  onOpenMenu: () => void;
   onOpenCaptain: () => void;
 }
 
@@ -90,9 +93,9 @@ function Director({ cine, ship, env, signal, onEnd, titleEl, fadeEl, flyTo }: {
     updateEnv(env.current, dt, 'calm');
     const c = cine.current;
     const w = window as unknown as Record<string, unknown>;
-    const frozen = import.meta.env.VITE_TEST === '1' && typeof w.__cineFreeze === 'number';
+    const frozen = TEST_MODE && typeof w.__cineFreeze === 'number';
     if (c.kind !== 'idle') c.t = frozen ? (w.__cineFreeze as number) : c.t + dt;
-    if (import.meta.env.VITE_TEST === '1') { w.__cineT = c.t; w.__cam = camera; w.__controls = controls; }
+    if (TEST_MODE) { w.__cineT = c.t; w.__cam = camera; w.__controls = controls; }
     const g = ship.current;
     const et = env.current.time, amp = env.current.waveAmp;
     if (controls) controls.enabled = c.kind === 'idle' && !flyTo.current;
@@ -246,6 +249,7 @@ export default function PortScreen(p: Props) {
   const flyTo = useRef<{ pos: THREE.Vector3; target: THREE.Vector3; t: number } | null>(null);
   const [showLog, setShowLog] = useState(false);
   const [wide, setWide] = useState(() => window.innerWidth >= 900 && window.innerHeight > 460);
+  const cq = useCanvasQuality();
 
   useEffect(() => {
     const on = () => setWide(window.innerWidth >= 900 && window.innerHeight > 460);
@@ -262,7 +266,7 @@ export default function PortScreen(p: Props) {
   }, [p.departing]);
 
   useEffect(() => {
-    if (import.meta.env.VITE_TEST === '1') (window as unknown as Record<string, unknown>).__portCine = cine;
+    if (TEST_MODE) (window as unknown as Record<string, unknown>).__portCine = cine;
   }, []);
 
   const onEnd = (k: 'arrive' | 'depart') => {
@@ -306,7 +310,8 @@ export default function PortScreen(p: Props) {
 
   return (
     <div className="ahz-port">
-      <Canvas className="ahz-canvas" camera={{ fov: 45, near: 0.5, far: 1600, position: DEF_POS.toArray() }} dpr={[1, 1.75]} shadows={false}>
+      <Canvas key={cq.quality} className="ahz-canvas" camera={{ fov: 45, near: 0.5, far: 1600, position: DEF_POS.toArray() }} dpr={cq.dpr} gl={{ antialias: cq.antialias, powerPreference: 'high-performance' }} shadows={false}>
+        {cq.monitor}
         <Suspense fallback={null}>
           <Lighting env={env} follow={follow} />
           <Ocean env={env} follow={follow} />
@@ -347,16 +352,14 @@ export default function PortScreen(p: Props) {
             <div className="ahz-dim ahz-portsub">{style.label} · {player.date.year} 年 {player.date.month} 月 {player.date.day} 日</div>
           </div>
           <div className="ahz-top-right">
-            <div className="ahz-panel ahz-gold">💰 {player.gold.toLocaleString()}</div>
-            <button className={`ahz-icon ${p.ambient ? 'on' : ''}`} onClick={p.onToggleAmbient} aria-label="海浪環境音">🌊</button>
-            <button className="ahz-icon" onClick={p.onToggleMute} aria-label="靜音切換">{p.isMuted ? '🔇' : '🔊'}</button>
-            <button className="ahz-icon" onClick={p.onOpenCaptain} aria-label="船長資料與存檔">📜</button>
+            <div className="ahz-panel ahz-gold" title="金幣">💰 {player.gold.toLocaleString()}</div>
+            <SystemBar muted={p.isMuted} onToggleMute={p.onToggleMute} onOpenGuide={p.onOpenGuide} onOpenMenu={p.onOpenMenu} />
           </div>
         </div>
       )}
 
       {!inCine && !(panelOpen && !wide) && (
-        <div className="ahz-panel ahz-status ahz-port-status">
+        <button className="ahz-panel ahz-status ahz-port-status ahz-status-btn" onClick={p.onOpenCaptain} aria-label="提督資料與艦隊詳情">
           <div className="ahz-row"><span>🚩 {flag.name}</span>{player.fleet.length > 1 && <b>艦隊 {player.fleet.length} 艘</b>}</div>
           <div className="ahz-row"><span>🛡 船體</span><b>{fst.hp}/{maxHp}</b></div>
           <div className="ahz-bar small hp"><i style={{ width: `${(fst.hp / maxHp) * 100}%` }} /></div>
@@ -364,7 +367,8 @@ export default function PortScreen(p: Props) {
           <div className="ahz-row"><span>🎵 士氣</span><b>{player.crewMorale}%</b></div>
           <div className="ahz-row"><span>🍞 糧水</span><b>{rationDays(player)} 天</b></div>
           <div className="ahz-row"><span>📦 貨艙</span><b>{cargoNow}/{maxCargo}</b></div>
-        </div>
+          <div className="ahz-more">🧭 提督資料・艦隊 ›</div>
+        </button>
       )}
 
       {/* 下方設施列 */}
@@ -384,7 +388,7 @@ export default function PortScreen(p: Props) {
       )}
 
       {!inCine && !panelOpen && (
-        <div className="ahz-port-hint">點建築或下方按鈕進入設施；拖曳轉視角、滾輪縮放</div>
+        <div className="ahz-port-hint">點建築或下方按鈕進入設施・拖曳轉視角・滾輪縮放・❓ 看說明</div>
       )}
 
       {!inCine && wide && !panelOpen && (
@@ -400,10 +404,19 @@ export default function PortScreen(p: Props) {
       {panelOpen && (
         <section className={`ahz-drawer ${wide ? 'side' : 'sheet'}`} aria-label={VIEW_TITLE[p.view as Exclude<PortView, 'none'>]}>
           <header className="ahz-drawer-head">
-            <b>{VIEW_TITLE[p.view as Exclude<PortView, 'none'>]}</b>
-            <span className="ahz-dim">{port.name}</span>
+            <div className="ahz-drawer-title">
+              <b>{VIEW_TITLE[p.view as Exclude<PortView, 'none'>]}</b>
+              <span className="ahz-dim">{port.name}・💰 {player.gold.toLocaleString()}</span>
+            </div>
             <button className="ahz-icon" onClick={() => p.onView('none')} aria-label="關閉面板">✕</button>
           </header>
+          <nav className="ahz-drawer-tabs" aria-label="切換設施">
+            {FAC_ORDER.map((f) => (
+              <button key={f.v} className={p.view === f.v ? 'on' : ''} onClick={() => { if (p.view !== f.v) pick(f.v); }} aria-label={f.label}>
+                <span className="ic">{f.icon}</span><span className="lb">{f.label}</span>
+              </button>
+            ))}
+          </nav>
           <div className="ahz-drawer-body">{p.panel}</div>
         </section>
       )}

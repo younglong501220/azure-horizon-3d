@@ -17,7 +17,11 @@ import { PlayerShip, FleetEscorts } from './scene/Ship';
 import { PortBeacons, RouteLine, Rain, Lighting } from './scene/WorldProps';
 import { SeaEventFX, SeaEventKind, ShipFx, EVENT_INFO } from './scene/SeaEvents';
 import { SeaChart } from '../components/SeaChart';
+import { SystemBar } from '../ui/SystemBar';
+import { modalOpen } from '../ui/hooks';
+import { useCanvasQuality } from '../ui/canvasQuality';
 import './voyage.css';
+import { TEST_MODE } from '../utils/testMode';
 
 export const PREF_TIME = 'azure-horizon-3d-save-v1:timeScale';
 export const PREF_MODE = 'azure-horizon-3d-save-v1:navMode';
@@ -48,6 +52,8 @@ interface Props {
   onOpenCaptain: () => void;
   isMuted: boolean;
   onToggleMute: () => void;
+  onOpenGuide: () => void;
+  onOpenMenu: () => void;
 }
 
 const readPref = <T,>(k: string, ok: (v: unknown) => boolean, d: T): T => {
@@ -79,7 +85,7 @@ function SimDriver({ sim, env, timeScale, paused, weather, onDays, onArrive, onT
   useFrame((_, rawDt) => {
     const dt = Math.min(rawDt, 0.05);
     const s = sim.current;
-    const w = (import.meta.env.VITE_TEST === '1' && ((window as unknown as Record<string, Weather | undefined>).__forceWeather)) || weather;
+    const w = (TEST_MODE && ((window as unknown as Record<string, Weather | undefined>).__forceWeather)) || weather;
     s.weather = w;
     updateEnv(env.current, dt, w);
     const scale = paused ? 0 : timeScale;
@@ -148,6 +154,7 @@ export default function VoyageScreen(p: Props) {
   const s = sim.current;
   s.shipSpeed = fst.speed;
   s.hasNavigator = hasRole(player, 'navigator');
+  const cq = useCanvasQuality();
   const env = useRef(makeEnv());
   const follow = useRef(new THREE.Vector3(s.x, 0, s.z));
   const fx = useRef<ShipFx>({ roll: 0, shake: 0, flash: 0 });
@@ -190,7 +197,7 @@ export default function VoyageScreen(p: Props) {
       s.rudder = (r ? 1 : 0) - (l ? 1 : 0);
     };
     const down = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement)?.tagName === 'INPUT') return;
+      if ((e.target as HTMLElement)?.tagName === 'INPUT' || modalOpen()) return;
       const k = e.key.toLowerCase();
       if (['a', 'd', 'arrowleft', 'arrowright', 'w', 's', 'arrowup', 'arrowdown'].includes(k)) {
         if (s.mode === 'auto') setMode('manual');
@@ -211,7 +218,7 @@ export default function VoyageScreen(p: Props) {
 
   // 測試用鉤子（正式版不含）
   useEffect(() => {
-    if (import.meta.env.VITE_TEST === '1') {
+    if (TEST_MODE) {
       (window as unknown as Record<string, unknown>).__voyage = s;
       (window as unknown as Record<string, unknown>).__env = env.current;
     }
@@ -233,12 +240,14 @@ export default function VoyageScreen(p: Props) {
   return (
     <div className="ahz-voyage" style={p.hidden ? { visibility: 'hidden' } : undefined}>
       <Canvas
+        key={cq.quality}
         frameloop={p.hidden ? 'never' : 'always'}
         className="ahz-canvas"
         camera={{ fov: 50, near: 0.5, far: 2200, position: [0, 30, 50] }}
-        dpr={[1, 1.75]}
-        gl={{ antialias: true, powerPreference: 'high-performance' }}
+        dpr={cq.dpr}
+        gl={{ antialias: cq.antialias, powerPreference: 'high-performance' }}
       >
+        {!p.hidden && cq.monitor}
         <Suspense fallback={null}>
           <Lighting env={env} follow={follow} />
           <Ocean env={env} follow={follow} />
@@ -293,13 +302,12 @@ export default function VoyageScreen(p: Props) {
             {player.date.year} 年 {player.date.month} 月 {player.date.day} 日
             <span className="ahz-dim">　{ll.lat >= 0 ? '北緯' : '南緯'} {Math.abs(ll.lat).toFixed(1)}° {ll.lon >= 0 ? '東經' : '西經'} {Math.abs(ll.lon).toFixed(1)}°</span>
           </div>
-          <button className="ahz-icon" onClick={p.onToggleMute} aria-label="靜音切換">{p.isMuted ? '🔇' : '🔊'}</button>
-          <button className="ahz-icon" onClick={p.onOpenCaptain} aria-label="船長資料與存檔">📜</button>
+          <SystemBar muted={p.isMuted} onToggleMute={p.onToggleMute} onOpenGuide={p.onOpenGuide} onOpenMenu={p.onOpenMenu} />
         </div>
       </div>
 
       {/* 左側：船況 */}
-      <div className="ahz-panel ahz-status">
+      <button className="ahz-panel ahz-status ahz-status-btn" onClick={p.onOpenCaptain} aria-label="提督資料與艦隊詳情">
         {player.fleet.length > 1 && <div className="ahz-row"><span>⛵ 艦隊</span><b>{player.fleet.length} 艘</b></div>}
         <div className="ahz-row"><span>🛡 船體</span><b>{fst.hp}/{maxHp}</b></div>
         <div className="ahz-bar small hp"><i style={{ width: `${(fst.hp / maxHp) * 100}%` }} /></div>
@@ -308,7 +316,7 @@ export default function VoyageScreen(p: Props) {
         <div className="ahz-row"><span>🎵 士氣</span><b>{player.crewMorale}%</b></div>
         <div className="ahz-row"><span>💰 金幣</span><b>{player.gold.toLocaleString()}</b></div>
         <div className="ahz-weather">{WEATHER_LABEL[weather]}<span className="ahz-dim"> · 風向 {info.windDir}</span></div>
-      </div>
+      </button>
 
       {/* 右上：小海圖 */}
       <button className="ahz-panel ahz-minichart" onClick={() => setChartOpen(true)} aria-label="打開航海圖">

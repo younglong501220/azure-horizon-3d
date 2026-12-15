@@ -13,6 +13,13 @@ import {
 } from './fleet/fleet';
 import type { EnemyShip } from './types/game';
 import { sound } from './utils/audio';
+import { music } from './audio/musicPlayer';
+import { REGION_TRACK, TITLE_TRACK } from './data/music';
+import { settings, useSettings, guideSeen, markGuideSeen } from './settings/settings';
+import { TitleScreen } from './ui/TitleScreen';
+import { GuideModal } from './ui/GuideModal';
+import { SystemMenu } from './ui/SystemMenu';
+import './ui/ui.css';
 
 // Components
 import { SeaChart } from './components/SeaChart';
@@ -27,6 +34,7 @@ import { ShipyardView } from './components/ShipyardView';
 import { GuildView } from './components/GuildView';
 import { HarborView } from './components/HarborView';
 import { CaptainModal } from './components/CaptainModal';
+import { TEST_MODE } from './utils/testMode';
 
 
 const SAVE_KEY = 'azure-horizon-3d-save-v1:player';
@@ -91,8 +99,12 @@ export default function App() {
   const [combatState, setCombatState] = useState<CombatState | null>(null);
   const [isCaptainModalOpen, setIsCaptainModalOpen] = useState(false);
   const [selectedMapDestination, setSelectedMapDestination] = useState<string | null>(null);
-  const [isMuted, setIsMuted] = useState(false);
-  const [ambientWaves, setAmbientWaves] = useState(false);
+  const st = useSettings();
+  const isMuted = st.muted;
+  const [showTitle, setShowTitle] = useState(true);
+  const [hasSave, setHasSave] = useState(() => { try { return !!localStorage.getItem(SAVE_KEY); } catch { return false; } });
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
   const [gameOverReason, setGameOverReason] = useState<string | null>(null);
   const [eventMessage, setEventMessage] = useState<string | null>(null);
   const [seaEvent, setSeaEvent] = useState<SeaEventState | null>(null);
@@ -117,7 +129,7 @@ export default function App() {
 
   // 測試用：直接觸發海上事件（正式版不含）
   useEffect(() => {
-    if (import.meta.env.VITE_TEST === '1') {
+    if (TEST_MODE) {
       (window as unknown as Record<string, unknown>).__seaEvent = (kind: SeaEventKind) => setSeaEvent({ id: Date.now(), kind, text: '', impacted: false });
       (window as unknown as Record<string, unknown>).__combat = () => combatRef.current();
       (window as unknown as Record<string, unknown>).__player = () => playerRef.current;
@@ -125,10 +137,38 @@ export default function App() {
     }
   }, []);
 
-  // 主畫面載入後預先下載 3D 航行畫面
+  // 標題畫面出來後預先下載 3D 港口與航行畫面
   useEffect(() => {
+    const t1 = window.setTimeout(() => { loadPort().catch(() => undefined); }, 400);
     const t = window.setTimeout(() => { loadVoyage().catch(() => undefined); }, 1500);
-    return () => window.clearTimeout(t);
+    return () => { window.clearTimeout(t1); window.clearTimeout(t); };
+  }, []);
+
+  // 聲音：全部靜音、音效開關、海浪環境音
+  useEffect(() => {
+    sound.isMuted = isMuted || !st.sfx;
+    music.setMuted(isMuted);
+    sound.toggleAmbient(st.ambient && !isMuted && !showTitle);
+  }, [isMuted, st.sfx, st.ambient, showTitle]);
+
+  // 背景音樂：依所在地區換曲（港口＝港口地區；航行中＝最近港口的地區）
+  const sail = player.sailingInfo;
+  const musicRegion = (() => {
+    if (showTitle) return TITLE_TRACK;
+    if (!player.isSailing || !sail) return REGION_TRACK[PORTS[player.currentPort]?.region ?? 'Iberia'];
+    if (sail.x === undefined || sail.z === undefined) return REGION_TRACK[PORTS[sail.origin]?.region ?? 'Iberia'];
+    let best = sail.origin, bd = Infinity;
+    for (const id of Object.keys(PORTS)) {
+      const a = portAnchor(id);
+      const d = (a.x - sail.x) ** 2 + (a.z - sail.z) ** 2;
+      if (d < bd) { bd = d; best = id; }
+    }
+    return REGION_TRACK[PORTS[best].region];
+  })();
+  useEffect(() => { music.init(); }, []);
+  useEffect(() => { music.setScene(musicRegion); }, [musicRegion]);
+  useEffect(() => {
+    if (TEST_MODE) (window as unknown as Record<string, unknown>).__music = music;
   }, []);
 
   const [logs, setLogs] = useState<LogMessage[]>([
@@ -153,15 +193,17 @@ export default function App() {
   };
 
   // Sound and ambient controls
-  const handleToggleMute = () => {
-    sound.isMuted = !sound.isMuted;
-    setIsMuted(sound.isMuted);
-  };
+  const handleToggleMute = () => settings.set({ muted: !isMuted });
+  const openGuide = () => setGuideOpen(true);
+  const openMenu = () => setMenuOpen(true);
+  const closeGuide = () => { setGuideOpen(false); markGuideSeen(); };
 
-  const handleToggleAmbient = () => {
-    const nextState = !ambientWaves;
-    setAmbientWaves(nextState);
-    sound.toggleAmbient(nextState);
+  const startGame = (fresh: boolean) => {
+    if (fresh) resetGame();
+    setShowTitle(false);
+    setHasSave(true);
+    // 第一次玩：自動打開說明
+    if (!guideSeen()) setGuideOpen(true);
   };
 
   // Auto-save progress
@@ -179,7 +221,7 @@ export default function App() {
     setPlayer(INITIAL_PLAYER_STATE);
     setCombatState(null);
     setIsCaptainModalOpen(false);
-    setCurrentView('market');
+    setCurrentView('none');
     addLog('🔄 重新開啟了一段嶄新的航海傳奇生涯！', 'gold');
   };
 
@@ -699,8 +741,22 @@ export default function App() {
 
   return (
     <div className="flex flex-col h-screen w-screen overflow-hidden bg-[#0c141e] text-[#e0e6ed] select-none font-sans">
+      {/* 標題畫面 */}
+      {showTitle && (
+        <TitleScreen
+          player={player}
+          hasSave={hasSave}
+          muted={isMuted}
+          onToggleMute={handleToggleMute}
+          onContinue={() => startGame(false)}
+          onNewGame={() => startGame(true)}
+          onOpenGuide={openGuide}
+          onOpenMenu={openMenu}
+        />
+      )}
+
       {/* 3D 港口（全畫面） */}
-      {!player.isSailing && (
+      {!showTitle && !player.isSailing && (
         <Suspense
           fallback={
             <div className="fixed inset-0 z-20 flex flex-col items-center justify-center bg-[#0b2234] text-amber-200 gap-3">
@@ -723,8 +779,8 @@ export default function App() {
             logs={logs}
             isMuted={isMuted}
             onToggleMute={handleToggleMute}
-            ambient={ambientWaves}
-            onToggleAmbient={handleToggleAmbient}
+            onOpenGuide={openGuide}
+            onOpenMenu={openMenu}
             onOpenCaptain={() => setIsCaptainModalOpen(true)}
             panel={
               <>
@@ -805,7 +861,7 @@ export default function App() {
       )}
 
       {/* 3D 航行（全畫面） */}
-      {player.isSailing && player.sailingInfo && (
+      {!showTitle && player.isSailing && player.sailingInfo && (
         <Suspense
           fallback={
             <div className="fixed inset-0 z-30 flex flex-col items-center justify-center bg-[#0b2234] text-amber-200 gap-3">
@@ -816,7 +872,7 @@ export default function App() {
         >
           <VoyageScreen
             player={player}
-            paused={!!combatState || !!gameOverReason || isCaptainModalOpen}
+            paused={!!combatState || !!gameOverReason || isCaptainModalOpen || menuOpen || guideOpen}
             hidden={!!combatState}
             seaEvent={seaEvent}
             onEventImpact={handleSeaEventImpact}
@@ -829,12 +885,14 @@ export default function App() {
             onOpenCaptain={() => setIsCaptainModalOpen(true)}
             isMuted={isMuted}
             onToggleMute={handleToggleMute}
+            onOpenGuide={openGuide}
+            onOpenMenu={openMenu}
           />
         </Suspense>
       )}
 
       {/* 即時 3D 海戰 */}
-      {combatState && player.isSailing && (
+      {!showTitle && combatState && player.isSailing && (
         <Suspense
           fallback={
             <div className="fixed inset-0 z-40 flex flex-col items-center justify-center bg-[#0b2234] text-amber-200 gap-3">
@@ -850,6 +908,9 @@ export default function App() {
             onEnd={handleBattleEnd}
             isMuted={isMuted}
             onToggleMute={handleToggleMute}
+            onOpenGuide={openGuide}
+            onOpenMenu={openMenu}
+            paused={menuOpen || guideOpen}
           />
         </Suspense>
       )}
@@ -863,6 +924,21 @@ export default function App() {
           onResetGame={resetGame}
         />
       )}
+
+      {/* 選單與說明 */}
+      {menuOpen && (
+        <SystemMenu
+          where={showTitle ? 'port' : combatState ? 'battle' : player.isSailing ? 'voyage' : 'port'}
+          muted={isMuted}
+          onToggleMute={handleToggleMute}
+          onClose={() => setMenuOpen(false)}
+          onOpenGuide={openGuide}
+          onOpenCaptain={showTitle ? undefined : () => setIsCaptainModalOpen(true)}
+          onSave={showTitle ? undefined : saveGame}
+          onTitle={showTitle || combatState ? undefined : () => { setCurrentView('none'); setShowTitle(true); }}
+        />
+      )}
+      {guideOpen && <GuideModal onClose={closeGuide} initial={combatState ? 'battle' : 'start'} />}
 
       {/* Game Over Modal */}
       {gameOverReason && (

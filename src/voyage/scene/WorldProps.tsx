@@ -7,6 +7,7 @@ import { portAnchor } from '../../world/navigation';
 import type { EnvState } from './env';
 import { makeLabelTexture } from '../../three/label';
 import type { VoyageSim } from '../voyageSim';
+import { useSettings, QUALITY_INFO } from '../../settings/settings';
 
 /** 每個港口：燈塔、幾棟房子、碼頭，以及名稱標籤。 */
 export function PortBeacons({ destination, onPick }: { destination: string; onPick: (id: string) => void }) {
@@ -110,7 +111,7 @@ export function RouteLine({ sim, version }: { sim: React.MutableRefObject<Voyage
 
 /** 暴風雨的雨絲 */
 export function Rain({ env }: { env: React.MutableRefObject<EnvState> }) {
-  const N = 1400;
+  const N = Math.round(1400 * QUALITY_INFO[useSettings().quality].rain);
   const { geo, mat, base } = useMemo(() => {
     const g = new THREE.BufferGeometry();
     const p = new Float32Array(N * 6);
@@ -121,7 +122,7 @@ export function Rain({ env }: { env: React.MutableRefObject<EnvState> }) {
     g.setAttribute('position', new THREE.BufferAttribute(p, 3));
     const m = new THREE.LineBasicMaterial({ color: '#cfe3f5', transparent: true, opacity: 0, depthWrite: false });
     return { geo: g, mat: m, base };
-  }, []);
+  }, [N]);
   const lines = useRef<THREE.LineSegments>(null);
   const { camera } = useThree();
   useEffect(() => () => { geo.dispose(); mat.dispose(); }, [geo, mat]);

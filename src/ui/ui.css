@@ -1,0 +1,205 @@
+/* 第五階段新介面：共用色彩、按鈕、彈窗、標題畫面 */
+:root {
+  --ahz-ink: #f3ead6;
+  --ahz-ink-dim: rgba(243, 234, 214, 0.64);
+  --ahz-gold: #d6b26a;
+  --ahz-gold-hi: #ffe3a3;
+  --ahz-gold-deep: #a97a2e;
+  --ahz-sea: #0b2234;
+  --ahz-sea-2: #10283a;
+  --ahz-panel: rgba(10, 26, 39, 0.88);
+  --ahz-line: rgba(214, 178, 106, 0.5);
+  --ahz-red: #ff9a7a;
+  --ahz-green: #9ff0c0;
+  --ahz-serif: 'Noto Serif TC', 'Songti TC', 'PMingLiU', serif;
+  --ahz-sans: 'Plus Jakarta Sans', 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', system-ui, sans-serif;
+  --ahz-safe-t: env(safe-area-inset-top, 0px);
+  --ahz-safe-b: env(safe-area-inset-bottom, 0px);
+  --ahz-safe-l: env(safe-area-inset-left, 0px);
+  --ahz-safe-r: env(safe-area-inset-right, 0px);
+}
+html, body, #root { height: 100%; }
+body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
+button { font-family: inherit; touch-action: manipulation; }
+:focus-visible { outline: 2px solid var(--ahz-gold-hi); outline-offset: 2px; }
+
+/* 右上系統按鈕 */
+.ahz-sysbar { display: flex; gap: 6px; align-items: center; }
+.ahz-icon-menu { font-size: 20px !important; font-weight: 700; }
+
+/* 共用按鈕 */
+.ahz-btn {
+  display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  min-height: 44px; padding: 8px 16px; border-radius: 12px; cursor: pointer;
+  border: 1px solid var(--ahz-line); background: rgba(214, 178, 106, 0.1); color: var(--ahz-ink);
+  font-weight: 800; font-size: 15px; line-height: 1.2; transition: background 0.15s, transform 0.1s;
+}
+.ahz-btn:hover { background: rgba(214, 178, 106, 0.22); }
+.ahz-btn:active { transform: translateY(1px); }
+.ahz-btn small { font-weight: 600; font-size: 11.5px; opacity: 0.78; }
+.ahz-btn.primary { background: linear-gradient(180deg, var(--ahz-gold-hi), #d6a64e); color: #2a1a05; border-color: #fff3d0; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35); }
+.ahz-btn.primary:hover { filter: brightness(1.06); }
+.ahz-btn.danger { background: rgba(226, 85, 58, 0.22); border-color: #e2553a; color: #ffd0c0; }
+.ahz-btn.big { min-height: 60px; font-size: 18px; width: 100%; }
+
+/* 彈窗（選單、說明） */
+.ahz-modal {
+  position: fixed; inset: 0; z-index: 70; display: flex; align-items: center; justify-content: center;
+  padding: max(10px, var(--ahz-safe-t)) max(10px, var(--ahz-safe-r)) max(10px, var(--ahz-safe-b)) max(10px, var(--ahz-safe-l));
+  background: rgba(3, 10, 16, 0.62); backdrop-filter: blur(3px); animation: ahz-fadein 0.18s ease-out;
+  color: var(--ahz-ink); font-family: var(--ahz-sans); user-select: none; -webkit-user-select: none;
+}
+@keyframes ahz-fadein { from { opacity: 0; } }
+.ahz-sheet {
+  position: relative; display: flex; flex-direction: column; width: min(640px, 100%); max-height: 100%;
+  background: linear-gradient(180deg, #13283a, #0d1d2b); border: 2px solid var(--ahz-gold); border-radius: 18px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 240, 200, 0.1); overflow: hidden;
+  animation: ahz-rise2 0.22s ease-out;
+}
+.ahz-sheet::before { content: ''; position: absolute; inset: 5px; border: 1px solid rgba(214, 178, 106, 0.22); border-radius: 13px; pointer-events: none; }
+@keyframes ahz-rise2 { from { transform: translateY(16px); opacity: 0; } }
+.ahz-sheet-head { display: flex; align-items: center; gap: 10px; padding: 12px 12px 10px 18px; border-bottom: 1px solid rgba(214, 178, 106, 0.3); }
+.ahz-sheet-head b { font-family: var(--ahz-serif); font-size: 19px; color: var(--ahz-gold-hi); }
+.ahz-sheet-head .ahz-icon { margin-left: auto; }
+.ahz-sheet-body { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 18px 16px; -webkit-overflow-scrolling: touch; user-select: text; -webkit-user-select: text; }
+.ahz-sheet-foot { padding: 10px 18px 14px; border-top: 1px solid rgba(214, 178, 106, 0.25); display: flex; justify-content: flex-end; }
+.ahz-note { margin: 0 0 8px; padding: 6px 10px; border-radius: 8px; background: rgba(159, 208, 238, 0.12); color: #cfe9ff; font-size: 12.5px; }
+
+/* 選單 */
+.ahz-sec { padding: 10px 0 12px; border-bottom: 1px dashed rgba(214, 178, 106, 0.25); }
+.ahz-sec:last-child { border-bottom: 0; }
+.ahz-sec h3 { margin: 0 0 8px; font-size: 15px; font-weight: 800; color: var(--ahz-gold-hi); }
+.ahz-now { font-size: 13.5px; margin-bottom: 8px; padding: 7px 10px; border-radius: 9px; background: rgba(0, 0, 0, 0.22); }
+.ahz-now b { color: var(--ahz-gold-hi); }
+.ahz-seg-row { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; padding: 4px; border-radius: 12px; background: rgba(0, 0, 0, 0.25); border: 1px solid rgba(214, 178, 106, 0.3); }
+.ahz-seg-row button {
+  min-height: 42px; border-radius: 9px; border: 0; background: transparent; color: var(--ahz-ink); font-weight: 800; font-size: 14px; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.15; padding: 4px 2px;
+}
+.ahz-seg-row button small { font-size: 10.5px; font-weight: 600; opacity: 0.75; }
+.ahz-seg-row button:hover { background: rgba(214, 178, 106, 0.16); }
+.ahz-seg-row button.on { background: linear-gradient(180deg, var(--ahz-gold-hi), #d6a64e); color: #2a1a05; }
+.ahz-tip { font-size: 12px; margin-top: 6px; }
+.ahz-tracks { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 6px; margin-top: 8px; }
+.ahz-tracks button { text-align: left; padding: 7px 10px; border-radius: 10px; border: 1px solid rgba(214, 178, 106, 0.3); background: rgba(214, 178, 106, 0.06); color: var(--ahz-ink); cursor: pointer; display: flex; flex-direction: column; }
+.ahz-tracks button b { font-size: 14px; }
+.ahz-tracks button span { font-size: 11px; opacity: 0.7; }
+.ahz-tracks button.on { border-color: var(--ahz-gold-hi); background: rgba(255, 227, 163, 0.18); }
+.ahz-sec > .ahz-btn { margin-top: 8px; }
+.ahz-slider { display: flex; align-items: center; gap: 10px; margin-top: 10px; font-size: 13.5px; font-weight: 700; }
+.ahz-slider input { flex: 1; accent-color: var(--ahz-gold); height: 28px; }
+.ahz-slider b { min-width: 32px; text-align: right; color: var(--ahz-gold-hi); }
+.ahz-toggles { display: grid; gap: 6px; }
+.ahz-toggles button { text-align: left; min-height: 44px; padding: 8px 12px; border-radius: 10px; border: 1px solid rgba(214, 178, 106, 0.3); background: rgba(0, 0, 0, 0.2); color: var(--ahz-ink-dim); font-weight: 700; font-size: 14px; cursor: pointer; }
+.ahz-toggles button.on { color: var(--ahz-ink); border-color: rgba(159, 240, 192, 0.6); background: rgba(79, 195, 138, 0.14); }
+.ahz-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+
+/* 說明 */
+.ahz-guide { width: min(760px, 100%); height: min(720px, 100%); }
+.ahz-tabs { display: flex; gap: 4px; padding: 8px 10px 0; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid rgba(214, 178, 106, 0.3); }
+.ahz-tabs::-webkit-scrollbar { display: none; }
+.ahz-tabs button {
+  flex: 1 0 auto; display: flex; align-items: center; justify-content: center; gap: 5px; min-height: 42px; padding: 6px 12px;
+  border: 1px solid transparent; border-bottom: 0; border-radius: 10px 10px 0 0; background: transparent; color: var(--ahz-ink-dim);
+  font-weight: 800; font-size: 14px; cursor: pointer; white-space: nowrap;
+}
+.ahz-tabs button.on { color: var(--ahz-gold-hi); background: rgba(214, 178, 106, 0.14); border-color: rgba(214, 178, 106, 0.4); }
+.ahz-guide-body { font-size: 14.5px; line-height: 1.65; animation: ahz-fadein 0.2s; }
+.ahz-guide-body .lead { margin: 4px 0 10px; font-size: 15px; }
+.ahz-guide-body h4 { margin: 14px 0 6px; font-size: 15px; color: var(--ahz-gold-hi); }
+.ahz-guide-body ul { margin: 0; padding-left: 20px; }
+.ahz-guide-body ul ul { margin-top: 2px; }
+.ahz-guide-body li { margin: 3px 0; }
+.ahz-guide-body b { color: #fff3d0; }
+.ahz-guide-body .hi { color: var(--ahz-green); }
+.ahz-keys { width: 100%; border-collapse: collapse; margin: 6px 0; font-size: 14px; }
+.ahz-keys td { padding: 6px 8px; border-bottom: 1px solid rgba(214, 178, 106, 0.18); vertical-align: top; }
+.ahz-keys td:first-child { white-space: nowrap; font-weight: 700; width: 1%; }
+.ahz-kbd { display: inline-block; min-width: 24px; padding: 1px 6px; margin: 0 2px; border-radius: 6px; border: 1px solid rgba(243, 234, 214, 0.5); border-bottom-width: 3px; background: rgba(0, 0, 0, 0.3); font-family: inherit; font-size: 12.5px; text-align: center; color: var(--ahz-gold-hi); }
+
+/* 標題畫面 */
+.ahz-title { position: fixed; inset: 0; z-index: 60; overflow: hidden; color: var(--ahz-ink); font-family: var(--ahz-sans); user-select: none; -webkit-user-select: none; background: var(--ahz-sea); }
+.ahz-title-sky { position: absolute; inset: 0 0 38% 0; background: linear-gradient(180deg, #0a1b2c 0%, #1b4a6e 46%, #6f9fb8 74%, #f0c890 100%); }
+.ahz-title-sky .sun { position: absolute; left: 68%; bottom: -60px; width: 190px; height: 190px; border-radius: 50%; background: radial-gradient(circle, #fff3d0 0%, #ffd98a 42%, rgba(255, 190, 110, 0) 70%); filter: blur(1px); }
+.ahz-title-sky .cloud { position: absolute; height: 18px; border-radius: 999px; background: rgba(255, 244, 225, 0.35); filter: blur(2px); animation: ahz-cloud 60s linear infinite; }
+.ahz-title-sky .c1 { top: 52%; width: 220px; left: -240px; }
+.ahz-title-sky .c2 { top: 64%; width: 150px; left: -160px; animation-duration: 85s; animation-delay: -40s; }
+@keyframes ahz-cloud { to { transform: translateX(calc(100vw + 260px)); } }
+.ahz-title-sea { position: absolute; left: 0; right: 0; bottom: 0; height: 38%; background: linear-gradient(180deg, #1f6f8f 0%, #0f4767 40%, #082a40 100%); }
+.ahz-title-sea::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: linear-gradient(90deg, transparent 50%, rgba(255, 230, 170, 0.8) 68%, transparent 86%); }
+.ahz-title-sea .wave { position: absolute; left: -50%; width: 200%; height: 26px; background: radial-gradient(ellipse 40px 10px at 50% 100%, rgba(223, 244, 255, 0.28) 60%, transparent 62%) repeat-x; background-size: 80px 26px; animation: ahz-wave 9s linear infinite; }
+.ahz-title-sea .w1 { top: 8%; opacity: 0.6; }
+.ahz-title-sea .w2 { top: 30%; animation-duration: 13s; animation-direction: reverse; opacity: 0.45; }
+.ahz-title-sea .w3 { top: 58%; animation-duration: 17s; opacity: 0.3; }
+@keyframes ahz-wave { to { transform: translateX(80px); } }
+.ahz-title-sea .ship { position: absolute; left: 14%; top: -84px; width: 120px; height: 110px; animation: ahz-bob 4.5s ease-in-out infinite; filter: drop-shadow(0 6px 6px rgba(0, 0, 0, 0.35)); }
+@keyframes ahz-bob { 50% { transform: translateY(5px) rotate(2deg); } }
+.ahz-title-main {
+  position: relative; z-index: 1; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+  padding: max(16px, var(--ahz-safe-t)) 16px max(16px, var(--ahz-safe-b)); text-align: center;
+}
+.ahz-kicker.big { font-size: 13px; letter-spacing: 0.4em; }
+.ahz-title h1 { margin: 0; font-family: var(--ahz-serif); font-weight: 900; font-size: clamp(44px, 10vw, 88px); line-height: 1.05; letter-spacing: 0.08em; color: var(--ahz-gold-hi); text-shadow: 0 4px 24px rgba(0, 0, 0, 0.55), 0 0 2px #6b4b18; }
+.ahz-title h1 span { font-family: Cinzel, serif; font-size: 0.5em; letter-spacing: 0.05em; vertical-align: 0.5em; color: #fff3d0; }
+.ahz-title-sub { font-size: clamp(14px, 2.4vw, 18px); letter-spacing: 0.2em; color: #fff3d0; text-shadow: 0 2px 8px #000; }
+.ahz-title-menu { margin-top: 14px; width: min(420px, 92vw); display: flex; flex-direction: column; gap: 10px; }
+.ahz-title-row { display: flex; gap: 8px; }
+.ahz-title-row .ahz-btn { flex: 1; background: rgba(9, 22, 33, 0.7); }
+.ahz-title-row .ahz-btn:last-child { flex: 0 0 52px; padding: 0; font-size: 20px; }
+.ahz-confirm { padding: 12px; border-radius: 12px; background: rgba(40, 12, 10, 0.85); border: 1px solid #e2553a; font-size: 14.5px; }
+.ahz-confirm .row { display: flex; gap: 8px; margin-top: 10px; }
+.ahz-confirm .row .ahz-btn { flex: 1; }
+.ahz-title-foot { margin-top: 10px; font-size: 12.5px; color: rgba(255, 243, 208, 0.85); text-shadow: 0 1px 4px #000; display: flex; flex-direction: column; gap: 4px; }
+.ahz-rotate-tip { display: none; opacity: 0.85; }
+@media (pointer: coarse) { .ahz-rotate-tip { display: inline; } }
+@media (max-height: 520px) {
+  .ahz-title-main { flex-direction: row; flex-wrap: wrap; gap: 6px 28px; align-content: center; }
+  .ahz-title-main > .ahz-kicker, .ahz-title-main > h1, .ahz-title-main > .ahz-title-sub { flex-basis: 100%; }
+  .ahz-title h1 { font-size: clamp(34px, 8vh, 56px); }
+  .ahz-title-menu { margin-top: 4px; width: min(560px, 90vw); }
+  .ahz-btn.big { min-height: 48px; font-size: 16px; }
+  .ahz-title-foot { flex-basis: 100%; margin-top: 2px; }
+  .ahz-title-sea .ship { width: 80px; height: 74px; top: -58px; left: 6%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ahz-title-sea .wave, .ahz-title-sea .ship, .ahz-title-sky .cloud { animation: none; }
+}
+
+/* 直放手機打開海戰時的小提示 */
+.ahz-rotate-chip { position: absolute; left: 50%; transform: translateX(-50%); bottom: 186px; z-index: 3; display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 12px; border-radius: 999px; background: rgba(9, 22, 33, 0.9); border: 1px solid #9fd0ee; color: #cfe9ff; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.ahz-rotate-chip button { border: 0; background: rgba(255, 255, 255, 0.12); color: inherit; border-radius: 999px; width: 26px; height: 26px; cursor: pointer; }
+
+@media (max-width: 640px) {
+  .ahz-sheet { border-radius: 16px; }
+  .ahz-sheet-head { padding: 10px 10px 8px 14px; }
+  .ahz-sheet-body { padding: 10px 14px 14px; }
+  .ahz-guide-body { font-size: 14px; }
+  .ahz-tabs button { padding: 6px 9px; font-size: 13px; }
+  .ahz-actions { grid-template-columns: 1fr; }
+}
+@media (max-height: 460px) {
+  .ahz-guide, .ahz-menu { height: 100%; }
+  .ahz-sheet-head { padding: 6px 10px 6px 14px; }
+  .ahz-sheet-head b { font-size: 16px; }
+  .ahz-sheet-foot { padding: 6px 14px 8px; }
+  .ahz-tabs button { min-height: 36px; }
+}
+
+/* 可點的狀態面板（開提督資料） */
+button.ahz-status-btn { display: block; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+button.ahz-status-btn:hover { border-color: rgba(255, 227, 163, 0.85); }
+.ahz-status-btn .ahz-more { margin-top: 4px; font-size: 11px; color: var(--ahz-gold, #ffe3a3); opacity: 0.85; }
+
+/* 港口設施面板頂部的切換列 */
+.ahz-drawer-title { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.ahz-drawer-title b { font-size: 16px; }
+.ahz-drawer-tabs { display: flex; gap: 4px; padding: 6px 8px; overflow-x: auto; border-bottom: 1px solid rgba(214, 178, 106, 0.3); scrollbar-width: none; flex: none; }
+.ahz-drawer-tabs::-webkit-scrollbar { display: none; }
+.ahz-drawer-tabs button { flex: none; display: flex; align-items: center; gap: 4px; padding: 6px 10px; min-height: 36px; border-radius: 999px; border: 1px solid rgba(214, 178, 106, 0.4); background: rgba(9, 22, 33, 0.6); color: #f3ead6; font: inherit; font-size: 12.5px; cursor: pointer; white-space: nowrap; }
+.ahz-drawer-tabs button.on { background: linear-gradient(180deg, #ffe3a3, #d6a64e); color: #2a1a05; border-color: #fff3d0; font-weight: 800; }
+@media (max-width: 640px) {
+  .ahz-drawer-tabs button .lb { display: none; }
+  .ahz-drawer-tabs button { padding: 6px 10px; font-size: 17px; }
+  .ahz-sysbar { gap: 4px; }
+  .ahz-sysbar .ahz-icon { width: 38px; height: 38px; font-size: 16px; }
+}

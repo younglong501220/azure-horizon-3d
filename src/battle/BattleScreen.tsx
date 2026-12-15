@@ -16,8 +16,12 @@ import type { Weather } from '../voyage/voyageSim';
 import { makeLabelTexture } from '../three/label';
 import { sound } from '../utils/audio';
 import { BattleSim, BShip, Order, BattleResult, WIND, PlayerShipInit } from './battleSim';
+import { SystemBar } from '../ui/SystemBar';
+import { modalOpen } from '../ui/hooks';
+import { useCanvasQuality } from '../ui/canvasQuality';
 import '../voyage/voyage.css';
 import './battle.css';
+import { TEST_MODE } from '../utils/testMode';
 
 export interface BattleEnd extends BattleResult { loot: number; fame: number }
 
@@ -42,7 +46,13 @@ interface Props {
   onEnd: (r: BattleEnd) => void;
   isMuted: boolean;
   onToggleMute: () => void;
+  onOpenGuide: () => void;
+  onOpenMenu: () => void;
+  /** 說明或選單開著時，海戰自動暫停 */
+  paused?: boolean;
 }
+
+const ROTATE_TIP_KEY = 'azure-horizon-3d-save-v1:rotateTipBattle';
 
 const SPEEDS = [0, 0.5, 1] as const;
 const ORDERS: Array<{ o: Order; key: string; icon: string; label: string; tip: string }> = [
@@ -316,6 +326,16 @@ export default function BattleScreen(p: Props) {
   const env = useRef(makeEnv());
   const follow = useRef(new THREE.Vector3((s.lead.x + s.foes[0].x) / 2, 0, (s.lead.z + s.foes[0].z) / 2));
   const [speed, setSpeed] = useState<number>(1);
+  const cq = useCanvasQuality();
+  const [portrait, setPortrait] = useState(() => window.innerWidth < 641 && window.innerHeight > window.innerWidth);
+  const [rotateTip, setRotateTip] = useState(() => { try { return localStorage.getItem(ROTATE_TIP_KEY) !== '1'; } catch { return true; } });
+  useEffect(() => {
+    const on = () => setPortrait(window.innerWidth < 641 && window.innerHeight > window.innerWidth);
+    window.addEventListener('resize', on);
+    window.addEventListener('orientationchange', on);
+    return () => { window.removeEventListener('resize', on); window.removeEventListener('orientationchange', on); };
+  }, []);
+  const hideRotateTip = () => { setRotateTip(false); try { localStorage.setItem(ROTATE_TIP_KEY, '1'); } catch { /* 無法存也沒關係 */ } };
   const [, setTick] = useState(0);
   const ended = useRef(false);
   const headEl = useRef<HTMLDivElement>(null);
@@ -325,12 +345,13 @@ export default function BattleScreen(p: Props) {
   const lootRoll = useRef(s.foes.map(() => 1200 + Math.floor(Math.random() * 1800)));
 
   useEffect(() => {
-    if (import.meta.env.VITE_TEST === '1') (window as unknown as Record<string, unknown>).__battle = s;
+    if (TEST_MODE) (window as unknown as Record<string, unknown>).__battle = s;
   }, [s]);
 
   const lastSpeed = useRef(1);
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
+      if (modalOpen()) return;
       const o = ORDERS.find((x) => x.key === e.key);
       if (o) { s.setOrder(o.o); setTick((t) => t + 1); }
       if (e.key === 't' || e.key === 'T' || e.key === 'Tab') { e.preventDefault(); s.cycleFocus(); setTick((t) => t + 1); }
@@ -363,6 +384,7 @@ export default function BattleScreen(p: Props) {
   const lead = s.lead;
   const reloadPct = Math.max(0, Math.min(1, 1 - lead.reload / lead.reloadTime));
   const paused = speed === 0;
+  const effSpeed = p.paused ? 0 : done ? 0.6 : speed;
   const fighting = s.phase === 'fight' || s.phase === 'intro';
   const windDeg = (Math.atan2(WIND.x, -WIND.z) * 180) / Math.PI;
   const pick = (id: number) => { s.setFocus(s.focus === id ? null : id); setTick((t) => t + 1); };
@@ -376,7 +398,8 @@ export default function BattleScreen(p: Props) {
 
   return (
     <div className="ahz-battle">
-      <Canvas className="ahz-canvas" camera={{ fov: 45, near: 0.5, far: 1800, position: [0, 52, 62] }} dpr={[1, 1.75]}>
+      <Canvas key={cq.quality} className="ahz-canvas" camera={{ fov: 45, near: 0.5, far: 1800, position: [0, 52, 62] }} dpr={cq.dpr} gl={{ antialias: cq.antialias, powerPreference: 'high-performance' }}>
+        {cq.monitor}
         <Suspense fallback={null}>
           <Lighting env={env} follow={follow} />
           <Ocean env={env} follow={follow} />
@@ -392,7 +415,7 @@ export default function BattleScreen(p: Props) {
           ))}
           <FxLayer sim={sim} env={env} />
           <Rain env={env} />
-          <Driver sim={sim} env={env} speed={done ? 0.6 : speed} weather={p.weather} onTick={() => setTick((t) => (t + 1) % 1e6)} />
+          <Driver sim={sim} env={env} speed={effSpeed} weather={p.weather} onTick={() => setTick((t) => (t + 1) % 1e6)} />
           <CamFollow sim={sim} follow={follow} />
           <HudOffset head={headEl} ctrl={ctrlEl} />
         </Suspense>
@@ -443,7 +466,13 @@ export default function BattleScreen(p: Props) {
         </div>
         {logEl('in-head', 2)}
       </div>
-      <button className="ahz-icon ahz-bt-mute" onClick={p.onToggleMute} aria-label="靜音切換">{p.isMuted ? '🔇' : '🔊'}</button>
+      <SystemBar className="ahz-bt-sys" muted={p.isMuted} onToggleMute={p.onToggleMute} onOpenGuide={p.onOpenGuide} onOpenMenu={p.onOpenMenu} />
+      {portrait && rotateTip && !done && (
+        <div className="ahz-rotate-chip ahz-bt-rotate">
+          📱↻ 手機橫放，海面看得更清楚
+          <button onClick={hideRotateTip} aria-label="不再提示">✕</button>
+        </div>
+      )}
 
       {s.phase === 'intro' && <div className="ahz-bt-banner">⚔ 海戰開始</div>}
       {s.boarding && fighting && <div className="ahz-bt-banner small">🪝 接舷肉搏中…</div>}

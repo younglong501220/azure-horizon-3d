@@ -1,12 +1,11 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { WAVE_GLSL } from './waves';
 import type { EnvState } from './env';
+import { useSettings, QUALITY_INFO } from '../../settings/settings';
 
 const SIZE = 1400;
-const SEG = 200;
-const SNAP = SIZE / SEG;
 
 const vert = /* glsl */ `
 ${WAVE_GLSL}
@@ -67,9 +66,16 @@ void main() {
 
 export function Ocean({ env, follow }: { env: React.MutableRefObject<EnvState>; follow: React.MutableRefObject<THREE.Vector3> }) {
   const mesh = useRef<THREE.Mesh>(null);
-  const { geo, mat } = useMemo(() => {
+  // 畫質越低，海面格子越粗（頂點少很多，手機比較順）
+  const SEG = QUALITY_INFO[useSettings().quality].oceanSeg;
+  const SNAP = SIZE / SEG;
+  const geo = useMemo(() => {
     const g = new THREE.PlaneGeometry(SIZE, SIZE, SEG, SEG);
     g.rotateX(-Math.PI / 2);
+    return g;
+  }, [SEG]);
+  useEffect(() => () => geo.dispose(), [geo]);
+  const { mat } = useMemo(() => {
     const m = new THREE.ShaderMaterial({
       vertexShader: vert,
       fragmentShader: frag,
@@ -85,7 +91,7 @@ export function Ocean({ env, follow }: { env: React.MutableRefObject<EnvState>; 
         uFogDensity: { value: 0.004 },
       },
     });
-    return { geo: g, mat: m };
+    return { mat: m };
   }, []);
 
   useFrame(() => {
