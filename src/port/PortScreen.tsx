@@ -19,6 +19,7 @@ import { CrewMember, CrewSignal } from './scene/Crew';
 import { DockProps, MooredShips, Gulls } from './scene/HarborProps';
 import { SystemBar } from '../ui/SystemBar';
 import { useCanvasQuality } from '../ui/canvasQuality';
+import { CanvasBoundary } from '../ui/CanvasBoundary';
 import '../voyage/voyage.css';
 import './port.css';
 import { TEST_MODE } from '../utils/testMode';
@@ -310,38 +311,40 @@ export default function PortScreen(p: Props) {
 
   return (
     <div className="ahz-port">
+      <CanvasBoundary>
       <Canvas key={cq.quality} className="ahz-canvas" camera={{ fov: 45, near: 0.5, far: 1600, position: DEF_POS.toArray() }} dpr={cq.dpr} gl={{ antialias: cq.antialias, powerPreference: 'high-performance' }} shadows={false}>
-        {cq.monitor}
-        <Suspense fallback={null}>
-          <Lighting env={env} follow={follow} />
-          <Ocean env={env} follow={follow} />
-          <Ground style={style} />
-          <Backdrop style={style} portId={player.currentPort} />
-          {(['harbor', 'market', 'tavern', 'guild', 'shipyard'] as FacilityKind[]).map((k) => (
-            <Facility key={k} kind={k} style={style} onPick={(kk) => pick(kk)} active={p.view === k} />
-          ))}
-          <DockProps />
-          <MooredShips env={env} showBig={player.fleet.length < 5} />
-          <Gulls />
-          <PortShip shipType={flag.type} ship={ship} />
-          <FleetEscorts ships={player.fleet.slice(1)} env={env} />
-          {crew.map((c, i) => <CrewMember key={i} {...c} signal={signal} />)}
-          <Director cine={cine} ship={ship} env={env} signal={signal} onEnd={onEnd} titleEl={titleEl} fadeEl={fadeEl} flyTo={flyTo} />
-          <ViewOffset shift={panelOpen && wide ? Math.min(560, window.innerWidth * 0.46) / 2 : 0} />
-        </Suspense>
-        <OrbitControls
-          makeDefault
-          enablePan={false}
-          minDistance={22}
-          maxDistance={130}
-          minPolarAngle={0.35}
-          maxPolarAngle={1.32}
-          minAzimuthAngle={-1.1}
-          maxAzimuthAngle={1.25}
-          enableDamping
-          dampingFactor={0.12}
-        />
-      </Canvas>
+          {cq.monitor}
+          <Suspense fallback={null}>
+            <Lighting env={env} follow={follow} />
+            <Ocean env={env} follow={follow} />
+            <Ground style={style} />
+            <Backdrop style={style} portId={player.currentPort} />
+            {(['harbor', 'market', 'tavern', 'guild', 'shipyard'] as FacilityKind[]).map((k) => (
+              <Facility key={k} kind={k} style={style} onPick={(kk) => pick(kk)} active={p.view === k} />
+            ))}
+            <DockProps />
+            <MooredShips env={env} showBig={player.fleet.length < 5} />
+            <Gulls />
+            <PortShip shipType={flag.type} ship={ship} />
+            <FleetEscorts ships={player.fleet.slice(1)} env={env} />
+            {crew.map((c, i) => <CrewMember key={i} {...c} signal={signal} />)}
+            <Director cine={cine} ship={ship} env={env} signal={signal} onEnd={onEnd} titleEl={titleEl} fadeEl={fadeEl} flyTo={flyTo} />
+            <ViewOffset shift={panelOpen && wide ? Math.min(560, window.innerWidth * 0.46) / 2 : 0} />
+          </Suspense>
+          <OrbitControls
+            makeDefault
+            enablePan={false}
+            minDistance={22}
+            maxDistance={130}
+            minPolarAngle={0.35}
+            maxPolarAngle={1.32}
+            minAzimuthAngle={-1.1}
+            maxAzimuthAngle={1.25}
+            enableDamping
+            dampingFactor={0.12}
+          />
+        </Canvas>
+      </CanvasBoundary>
 
       {/* 港口名牌 */}
       {!inCine && (

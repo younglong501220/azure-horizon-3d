@@ -20,6 +20,7 @@ import { SeaChart } from '../components/SeaChart';
 import { SystemBar } from '../ui/SystemBar';
 import { modalOpen } from '../ui/hooks';
 import { useCanvasQuality } from '../ui/canvasQuality';
+import { CanvasBoundary } from '../ui/CanvasBoundary';
 import './voyage.css';
 import { TEST_MODE } from '../utils/testMode';
 
@@ -239,51 +240,53 @@ export default function VoyageScreen(p: Props) {
 
   return (
     <div className="ahz-voyage" style={p.hidden ? { visibility: 'hidden' } : undefined}>
+      <CanvasBoundary>
       <Canvas
-        key={cq.quality}
-        frameloop={p.hidden ? 'never' : 'always'}
-        className="ahz-canvas"
-        camera={{ fov: 50, near: 0.5, far: 2200, position: [0, 30, 50] }}
-        dpr={cq.dpr}
-        gl={{ antialias: cq.antialias, powerPreference: 'high-performance' }}
-      >
-        {!p.hidden && cq.monitor}
-        <Suspense fallback={null}>
-          <Lighting env={env} follow={follow} />
-          <Ocean env={env} follow={follow} />
-          <Land />
-          <PortBeacons destination={s.destination} onPick={pickDestination} />
-          <RouteLine sim={sim} version={routeVer} />
-          <PlayerShip sim={sim} env={env} shipType={player.fleet[0].type} follow={follow} fx={fx} />
-          <FleetEscorts sim={sim} env={env} types={player.fleet.slice(1).map((f) => f.type)} isWater={isWaterWorld} />
-          {p.seaEvent && (
-            <SeaEventFX
-              key={p.seaEvent.id}
-              ev={p.seaEvent}
+          key={cq.quality}
+          frameloop={p.hidden ? 'never' : 'always'}
+          className="ahz-canvas"
+          camera={{ fov: 50, near: 0.5, far: 2200, position: [0, 30, 50] }}
+          dpr={cq.dpr}
+          gl={{ antialias: cq.antialias, powerPreference: 'high-performance' }}
+        >
+          {!p.hidden && cq.monitor}
+          <Suspense fallback={null}>
+            <Lighting env={env} follow={follow} />
+            <Ocean env={env} follow={follow} />
+            <Land />
+            <PortBeacons destination={s.destination} onPick={pickDestination} />
+            <RouteLine sim={sim} version={routeVer} />
+            <PlayerShip sim={sim} env={env} shipType={player.fleet[0].type} follow={follow} fx={fx} />
+            <FleetEscorts sim={sim} env={env} types={player.fleet.slice(1).map((f) => f.type)} isWater={isWaterWorld} />
+            {p.seaEvent && (
+              <SeaEventFX
+                key={p.seaEvent.id}
+                ev={p.seaEvent}
+                sim={sim}
+                env={env}
+                fx={fx}
+                skip={skipEv}
+                onImpact={() => { const e = evRef.current; if (e) onImpactRef.current(e.kind); }}
+                onEnd={() => { const e = evRef.current; if (e) onEvEndRef.current(e.kind); }}
+              />
+            )}
+            <FlashDriver fx={fx} el={flashEl} />
+            <Rain env={env} />
+            <SimDriver
               sim={sim}
               env={env}
-              fx={fx}
-              skip={skipEv}
-              onImpact={() => { const e = evRef.current; if (e) onImpactRef.current(e.kind); }}
-              onEnd={() => { const e = evRef.current; if (e) onEvEndRef.current(e.kind); }}
+              timeScale={timeScale}
+              paused={p.paused || chartOpen || !!p.seaEvent}
+              weather={weather}
+              onDays={(n) => onDaysRef.current(report(n))}
+              onArrive={() => onArriveRef.current(s.destination, report(0))}
+              onTick={() => setHudTick((t) => (t + 1) % 1e6)}
             />
-          )}
-          <FlashDriver fx={fx} el={flashEl} />
-          <Rain env={env} />
-          <SimDriver
-            sim={sim}
-            env={env}
-            timeScale={timeScale}
-            paused={p.paused || chartOpen || !!p.seaEvent}
-            weather={weather}
-            onDays={(n) => onDaysRef.current(report(n))}
-            onArrive={() => onArriveRef.current(s.destination, report(0))}
-            onTick={() => setHudTick((t) => (t + 1) % 1e6)}
-          />
-          <CameraFollow follow={follow} initial={initial} fleetSize={player.fleet.length} />
-        </Suspense>
-        <OrbitControls makeDefault enablePan={false} minDistance={14} maxDistance={240} maxPolarAngle={1.38} minPolarAngle={0.25} enableDamping dampingFactor={0.12} />
-      </Canvas>
+            <CameraFollow follow={follow} initial={initial} fleetSize={player.fleet.length} />
+          </Suspense>
+          <OrbitControls makeDefault enablePan={false} minDistance={14} maxDistance={240} maxPolarAngle={1.38} minPolarAngle={0.25} enableDamping dampingFactor={0.12} />
+        </Canvas>
+      </CanvasBoundary>
 
       {/* 上方：航向與日期 */}
       <div className="ahz-top">

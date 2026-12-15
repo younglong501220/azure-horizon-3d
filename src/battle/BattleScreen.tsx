@@ -19,6 +19,7 @@ import { BattleSim, BShip, Order, BattleResult, WIND, PlayerShipInit } from './b
 import { SystemBar } from '../ui/SystemBar';
 import { modalOpen } from '../ui/hooks';
 import { useCanvasQuality } from '../ui/canvasQuality';
+import { CanvasBoundary } from '../ui/CanvasBoundary';
 import '../voyage/voyage.css';
 import './battle.css';
 import { TEST_MODE } from '../utils/testMode';
@@ -398,29 +399,31 @@ export default function BattleScreen(p: Props) {
 
   return (
     <div className="ahz-battle">
+      <CanvasBoundary>
       <Canvas key={cq.quality} className="ahz-canvas" camera={{ fov: 45, near: 0.5, far: 1800, position: [0, 52, 62] }} dpr={cq.dpr} gl={{ antialias: cq.antialias, powerPreference: 'high-performance' }}>
-        {cq.monitor}
-        <Suspense fallback={null}>
-          <Lighting env={env} follow={follow} />
-          <Ocean env={env} follow={follow} />
-          {s.ships.map((sh) => (
-            <BattleShip
-              key={sh.id}
-              ship={sh}
-              sim={sim}
-              env={env}
-              focused={() => s.focus === sh.id}
-              onPick={sh.side === 'enemy' ? () => pick(sh.id) : undefined}
-            />
-          ))}
-          <FxLayer sim={sim} env={env} />
-          <Rain env={env} />
-          <Driver sim={sim} env={env} speed={effSpeed} weather={p.weather} onTick={() => setTick((t) => (t + 1) % 1e6)} />
-          <CamFollow sim={sim} follow={follow} />
-          <HudOffset head={headEl} ctrl={ctrlEl} />
-        </Suspense>
-        <OrbitControls makeDefault enablePan={false} minDistance={18} maxDistance={190} maxPolarAngle={1.35} minPolarAngle={0.2} enableDamping dampingFactor={0.12} />
-      </Canvas>
+          {cq.monitor}
+          <Suspense fallback={null}>
+            <Lighting env={env} follow={follow} />
+            <Ocean env={env} follow={follow} />
+            {s.ships.map((sh) => (
+              <BattleShip
+                key={sh.id}
+                ship={sh}
+                sim={sim}
+                env={env}
+                focused={() => s.focus === sh.id}
+                onPick={sh.side === 'enemy' ? () => pick(sh.id) : undefined}
+              />
+            ))}
+            <FxLayer sim={sim} env={env} />
+            <Rain env={env} />
+            <Driver sim={sim} env={env} speed={effSpeed} weather={p.weather} onTick={() => setTick((t) => (t + 1) % 1e6)} />
+            <CamFollow sim={sim} follow={follow} />
+            <HudOffset head={headEl} ctrl={ctrlEl} />
+          </Suspense>
+          <OrbitControls makeDefault enablePan={false} minDistance={18} maxDistance={190} maxPolarAngle={1.35} minPolarAngle={0.2} enableDamping dampingFactor={0.12} />
+        </Canvas>
+      </CanvasBoundary>
 
       {/* 上方：雙方艦隊 */}
       <div className="ahz-bt-head" ref={headEl}>
