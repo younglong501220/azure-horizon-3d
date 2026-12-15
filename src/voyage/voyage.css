@@ -111,12 +111,13 @@
   .ahz-route { padding: 6px 10px; }
   .ahz-dest { font-size: 12px; white-space: normal; }
   .ahz-dest b { font-size: 15px; }
+  .ahz-dest .ahz-dim { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .ahz-date { display: none; }
   .ahz-icon { width: 36px; height: 36px; font-size: 16px; }
-  .ahz-status { top: 84px; left: 8px; width: 132px; font-size: 11px; padding: 5px 8px; }
+  .ahz-status { top: 92px; left: 8px; width: 132px; font-size: 11px; padding: 5px 8px; }
   .ahz-status .ahz-row { padding: 1px 0; }
   .ahz-weather { font-size: 11px; }
-  .ahz-minichart { top: 84px; right: 8px; width: 44vw; height: 30vw; max-width: 210px; max-height: 136px; }
+  .ahz-minichart { top: 92px; right: 8px; width: 44vw; height: 30vw; max-width: 210px; max-height: 136px; }
   .ahz-log { display: none; }
   .ahz-hint { display: none; }
   .ahz-controls { flex-direction: column; align-items: center; gap: 6px; bottom: 10px; }
@@ -135,7 +136,7 @@
   .ahz-bar { margin-top: 3px; }
   .ahz-date { display: none; }
   .ahz-icon { width: 34px; height: 34px; font-size: 15px; }
-  .ahz-status { top: 58px; left: 6px; width: 132px; font-size: 11px; padding: 5px 8px; }
+  .ahz-status { top: 64px; left: 6px; width: 132px; font-size: 11px; padding: 5px 8px; }
   .ahz-weather { font-size: 10.5px; margin-top: 3px; padding-top: 3px; }
   .ahz-minichart { top: 48px; right: 6px; width: 190px; height: 112px; }
   .ahz-log { display: none; }

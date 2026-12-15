@@ -144,7 +144,8 @@ button { font-family: inherit; touch-action: manipulation; }
 .ahz-title-sub { font-size: clamp(14px, 2.4vw, 18px); letter-spacing: 0.2em; color: #fff3d0; text-shadow: 0 2px 8px #000; }
 .ahz-title-menu { margin-top: 14px; width: min(420px, 92vw); display: flex; flex-direction: column; gap: 10px; }
 .ahz-title-row { display: flex; gap: 8px; }
-.ahz-title-row .ahz-btn { flex: 1; background: rgba(9, 22, 33, 0.7); }
+.ahz-title-menu .ahz-btn:not(.primary):not(.danger) { background: rgba(9, 22, 33, 0.84); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
+.ahz-title-row .ahz-btn { flex: 1; }
 .ahz-title-row .ahz-btn:last-child { flex: 0 0 52px; padding: 0; font-size: 20px; }
 .ahz-confirm { padding: 12px; border-radius: 12px; background: rgba(40, 12, 10, 0.85); border: 1px solid #e2553a; font-size: 14.5px; }
 .ahz-confirm .row { display: flex; gap: 8px; margin-top: 10px; }
@@ -186,7 +187,8 @@ button { font-family: inherit; touch-action: manipulation; }
 }
 
 /* 可點的狀態面板（開提督資料） */
-button.ahz-status-btn { display: block; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+button.ahz-status-btn { display: block; text-align: left; font-family: inherit; line-height: inherit; color: inherit; cursor: pointer; }
+.ahz-status .ahz-row span, .ahz-status .ahz-row b { white-space: nowrap; }
 button.ahz-status-btn:hover { border-color: rgba(255, 227, 163, 0.85); }
 .ahz-status-btn .ahz-more { margin-top: 4px; font-size: 11px; color: var(--ahz-gold, #ffe3a3); opacity: 0.85; }
 
