@@ -270,15 +270,30 @@ export default function PortScreen(p: Props) {
     if (TEST_MODE) (window as unknown as Record<string, unknown>).__portCine = cine;
   }, []);
 
+  const ended = useRef({ arrive: false, depart: false });
   const onEnd = (k: 'arrive' | 'depart') => {
-    if (k === 'arrive') { setCineKind('idle'); p.onArrivalDone(); }
+    if (ended.current[k]) return;
+    ended.current[k] = true;
+    if (k === 'arrive') { cine.current = { kind: 'idle', t: 0 }; setCineKind('idle'); p.onArrivalDone(); }
     else p.onDepartDone();
   };
   const skip = () => {
     const c = cine.current;
     if (c.kind === 'arrive') c.t = ARRIVE_T;
     else if (c.kind === 'depart') c.t = DEPART_T;
+    // 3D 畫面沒在跑（例如開不了 WebGL）時，直接結束動畫
+    const k = c.kind;
+    if (k !== 'idle') window.setTimeout(() => { if (cine.current.kind === k) onEnd(k); }, 600);
   };
+  // 開不了 3D 時，入港／出港動畫自動結束
+  const [noGl, setNoGl] = useState(false);
+  useEffect(() => {
+    if (!noGl || cineKind === 'idle') return;
+    const k = cineKind;
+    const t = window.setTimeout(() => { if (cine.current.kind === k) onEnd(k); }, 1200);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [noGl, cineKind]);
 
   const pick = (v: PortView) => {
     if (cine.current.kind !== 'idle') return;
@@ -311,7 +326,7 @@ export default function PortScreen(p: Props) {
 
   return (
     <div className="ahz-port">
-      <CanvasBoundary>
+      <CanvasBoundary onFail={() => setNoGl(true)}>
       <Canvas key={cq.quality} className="ahz-canvas" camera={{ fov: 45, near: 0.5, far: 1600, position: DEF_POS.toArray() }} dpr={cq.dpr} gl={{ antialias: cq.antialias, powerPreference: 'high-performance' }} shadows={false}>
           {cq.monitor}
           <Suspense fallback={null}>

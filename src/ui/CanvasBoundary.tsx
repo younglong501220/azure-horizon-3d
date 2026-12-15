@@ -4,10 +4,10 @@ import { Component, type ReactNode } from 'react';
 
 interface State { failed: boolean }
 
-export class CanvasBoundary extends Component<{ children: ReactNode }, State> {
+export class CanvasBoundary extends Component<{ children: ReactNode; onFail?: () => void }, State> {
   state: State = { failed: false };
   static getDerivedStateFromError(): State { return { failed: true }; }
-  componentDidCatch(err: unknown) { console.warn('3D 畫面無法啟動', err); }
+  componentDidCatch(err: unknown) { console.warn('3D 畫面無法啟動', err); this.props.onFail?.(); }
   render() {
     if (!this.state.failed) return this.props.children;
     return (
